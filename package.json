@@ -12,13 +12,16 @@
   },
   "dependencies": {
     "clsx": "^2.1.1",
-    "firebase": "^13.0.0",
+    "firebase": "^13.4.0",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "recharts": "^3.10.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.0.1"
+  },
+  "overrides": {
+    "yargs@<18.1.0": "18.1.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.9",
@@ -29,7 +32,7 @@
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.0.9",
     "typescript": "~5.7.2",
-    "vite": "^6.2.0",
+    "vite": "^6.4.6",
     "vitest": "^5.0.5"
   }
 }
