@@ -96,7 +96,7 @@ jobs:
 
       - name: Upload Debug APK Artifact
         if: success()
-        uses: actions/upload-artifact@v4.6.0
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: drivehub-android-apk
           path: drivehub-android-debug.apk
