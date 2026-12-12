@@ -573,7 +573,7 @@ class NativeCloudBridge(
         private const val TAG = "NativeCloudBridge"
         private const val OFFLINE_CACHE_DIR_NAME = "offline_pin_cache"
         private const val GOOGLE_DRIVE_PROVIDER = "GOOGLE_DRIVE"
-        private const val OAUTH_REDIRECT_URI = "com.unifiedcloud.filemanager://oauth2redirect"
+        private const val OAUTH_REDIRECT_URI = "com.unifiedcloud.filemanager:/oauth2redirect"
         private const val TOKEN_REFRESH_LEAD_MILLIS = 60_000L
         private const val DEFAULT_EXPIRES_SEC = 3600L
         private const val MILLIS_PER_SECOND = 1000L

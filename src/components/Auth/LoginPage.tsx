@@ -550,22 +550,28 @@ export const LoginPage: React.FC = () => {
 
       {/* Footer & Legal Agreements */}
       <footer className="relative z-10 max-w-3xl w-full mx-auto text-center py-3 text-[12px] text-[#7D879C] space-y-1.5">
-        <div className="flex items-center justify-center gap-4">
-          <button
-            type="button"
-            onClick={() => setLegalModal('privacy')}
+        <div className="flex flex-wrap items-center justify-center gap-4">
+          <a
+            href="./privacy.html"
+            onClick={(e) => {
+              e.preventDefault();
+              setLegalModal('privacy');
+            }}
             className="text-[#9DA7BB] hover:text-[#EEF0F4] hover:underline font-medium cursor-pointer"
           >
             Privacy policy
-          </button>
+          </a>
           <span className="h-3 w-px bg-[#222C42]" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => setLegalModal('terms')}
+          <a
+            href="./terms.html"
+            onClick={(e) => {
+              e.preventDefault();
+              setLegalModal('terms');
+            }}
             className="text-[#9DA7BB] hover:text-[#EEF0F4] hover:underline font-medium cursor-pointer"
           >
             Terms of service
-          </button>
+          </a>
         </div>
         <p className="text-[12px] text-[#7D879C]">
           DriveHub connects to existing Google Drive accounts directly. Each Gmail quota remains governed by Google.

@@ -185,7 +185,7 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
           JSON.stringify({
             googleClientIdConfigured: true,
             googleClientId: '6429930544-androidtest.apps.googleusercontent.com',
-            oauthRedirectUri: 'com.unifiedcloud.filemanager://oauth2redirect',
+            oauthRedirectUri: 'com.unifiedcloud.filemanager:/oauth2redirect',
           }),
         startExternalOAuthFlow: (url: string) => {
           launchedUrls.push(url);
@@ -218,7 +218,7 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
         '6429930544-androidtest.apps.googleusercontent.com'
       );
       expect(authUrl.searchParams.get('redirect_uri')).toBe(
-        'com.unifiedcloud.filemanager://oauth2redirect'
+        'com.unifiedcloud.filemanager:/oauth2redirect'
       );
       const scopeParam = authUrl.searchParams.get('scope') || '';
       expect(scopeParam).toContain('openid');
@@ -230,7 +230,7 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
       expect(state.length).toBeGreaterThan(8);
 
       // Drive callback handler must not consume a Firebase login callback
-      pendingCallbackUrl = `com.unifiedcloud.filemanager://oauth2redirect?code=auth_code_1&state=${encodeURIComponent(
+      pendingCallbackUrl = `com.unifiedcloud.filemanager:/oauth2redirect?code=auth_code_1&state=${encodeURIComponent(
         state
       )}`;
       await expect(cloudProviderService.completePendingOAuthCallback()).resolves.toBeNull();

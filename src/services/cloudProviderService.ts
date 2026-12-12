@@ -66,7 +66,7 @@ const TOKEN_STORAGE_PREFIX = 'ucfm_oauth_token_v2_';
 const DELTA_TOKEN_PREFIX = 'ucfm_delta_cursor_v2_';
 const PKCE_STATE_KEY = 'ucfm_pkce_state_v1';
 const FIREBASE_LOGIN_PKCE_STATE_KEY = 'ucfm_firebase_login_pkce_v1';
-const ANDROID_OAUTH_REDIRECT_URI = 'com.unifiedcloud.filemanager://oauth2redirect';
+const ANDROID_OAUTH_REDIRECT_URI = 'com.unifiedcloud.filemanager:/oauth2redirect';
 
 /**
  * Computes real capabilities for a Google Drive OAuth credential and scope grant.
@@ -117,13 +117,13 @@ function getNativeBridgeCapabilities(): Record<string, unknown> | null {
 }
 
 function getConfiguredClientId(): string {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
-  if (env.VITE_GOOGLE_OAUTH_CLIENT_ID) {
-    return env.VITE_GOOGLE_OAUTH_CLIENT_ID;
-  }
   const bridgeCaps = getNativeBridgeCapabilities();
   if (bridgeCaps && typeof bridgeCaps.googleClientId === 'string' && bridgeCaps.googleClientId) {
     return bridgeCaps.googleClientId;
+  }
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env || {};
+  if (env.VITE_GOOGLE_OAUTH_CLIENT_ID) {
+    return env.VITE_GOOGLE_OAUTH_CLIENT_ID;
   }
   if (firebaseAppConfig.oAuthClientId) {
     return firebaseAppConfig.oAuthClientId;

@@ -52,6 +52,7 @@ jobs:
           test -n "${VITE_FIREBASE_API_KEY}" || { echo "::error::VITE_FIREBASE_API_KEY is missing"; exit 1; }
           test -n "${VITE_FIREBASE_AUTH_DOMAIN}" || { echo "::error::VITE_FIREBASE_AUTH_DOMAIN is missing"; exit 1; }
           test -n "${VITE_FIREBASE_APP_ID}" || { echo "::error::VITE_FIREBASE_APP_ID is missing"; exit 1; }
+          test -n "${VITE_GOOGLE_OAUTH_CLIENT_ID}" || { echo "::error::VITE_GOOGLE_OAUTH_CLIENT_ID is missing"; exit 1; }
           echo "Firebase env present for project: ${VITE_FIREBASE_PROJECT_ID}"
 
       - name: Install dependencies and build web assets
@@ -85,12 +86,14 @@ jobs:
           apk_path = "drivehub-android-debug.apk"
           project_id = os.environ["VITE_FIREBASE_PROJECT_ID"]
           auth_domain = os.environ["VITE_FIREBASE_AUTH_DOMAIN"]
+          oauth_client_id = os.environ["VITE_GOOGLE_OAUTH_CLIENT_ID"]
           with zipfile.ZipFile(apk_path) as zf:
               js_entries = [n for n in zf.namelist() if n.startswith("assets/assets/index-") and n.endswith(".js")]
               assert js_entries, "Missing assets/assets/index-*.js in APK"
               payload = b"".join(zf.read(n) for n in js_entries).decode("utf-8", errors="ignore")
               assert project_id in payload, f"APK JS bundle missing projectId {project_id}"
               assert auth_domain in payload, f"APK JS bundle missing authDomain {auth_domain}"
+              assert oauth_client_id in payload, f"APK JS bundle missing Google OAuth client ID {oauth_client_id}"
           print(f"Verified APK assets bundle contains isolated Firebase project: {project_id}")
           PY
 

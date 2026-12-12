@@ -120,7 +120,8 @@ class MainActivity : ComponentActivity() {
 
     private fun captureOAuthIntent(incoming: Intent?) {
         val data = incoming?.data ?: return
-        if (data.scheme == OAUTH_REDIRECT_SCHEME && data.host == OAUTH_REDIRECT_HOST) {
+        val matchesRedirect = data.host == OAUTH_REDIRECT_HOST || data.path == OAUTH_REDIRECT_PATH
+        if (data.scheme == OAUTH_REDIRECT_SCHEME && matchesRedirect) {
             nativeBridge.recordOAuthRedirect(data)
             activeWebView?.post {
                 activeWebView?.evaluateJavascript(
@@ -188,6 +189,7 @@ private const val ASSET_DOMAIN = "appassets.androidplatform.net"
 private const val APP_URL = "https://$ASSET_DOMAIN/assets/index.html"
 private const val OAUTH_REDIRECT_SCHEME = "com.unifiedcloud.filemanager"
 private const val OAUTH_REDIRECT_HOST = "oauth2redirect"
+private const val OAUTH_REDIRECT_PATH = "/oauth2redirect"
 private const val TAG = "UnifiedCloudWebView"
 
 // Constants for styling and configuration
