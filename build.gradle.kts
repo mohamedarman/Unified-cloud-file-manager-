@@ -23,9 +23,10 @@ plugins {
 // Architecture.md §27.2 makes these blocking gates. A gate declared per-module
 // is a gate that eventually does not run.
 // ---------------------------------------------------------------------------
-val detektPluginId = libs.plugins.detekt.get().pluginId
-val ktlintPluginId = libs.plugins.ktlint.get().pluginId
-val detektFormattingDep = libs.detekt.formatting
+val libsCatalog = extensions.getByType(org.gradle.api.artifacts.VersionCatalogsExtension::class.java).named("libs")
+val detektPluginId = libsCatalog.findPlugin("detekt").get().get().pluginId
+val ktlintPluginId = libsCatalog.findPlugin("ktlint").get().get().pluginId
+val detektFormattingDep = libsCatalog.findLibrary("detekt-formatting").get()
 
 subprojects {
     plugins.withId("org.jetbrains.kotlin.jvm") {
