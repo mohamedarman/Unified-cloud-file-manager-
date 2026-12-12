@@ -23,15 +23,38 @@ plugins {
 // Architecture.md §27.2 makes these blocking gates. A gate declared per-module
 // is a gate that eventually does not run.
 // ---------------------------------------------------------------------------
+val detektPluginId = libs.plugins.detekt.get().pluginId
+val ktlintPluginId = libs.plugins.ktlint.get().pluginId
+val detektFormattingDep = libs.detekt.formatting
+
 subprojects {
-    plugins.withId("org.jetbrains.kotlin.jvm") { configureKotlinQuality(isAndroid = false) }
-    plugins.withId("org.jetbrains.kotlin.android") { configureKotlinQuality(isAndroid = true) }
+    plugins.withId("org.jetbrains.kotlin.jvm") {
+        configureKotlinQuality(
+            isAndroid = false,
+            detektPluginId = detektPluginId,
+            ktlintPluginId = ktlintPluginId,
+            detektFormattingDep = detektFormattingDep,
+        )
+    }
+    plugins.withId("org.jetbrains.kotlin.android") {
+        configureKotlinQuality(
+            isAndroid = true,
+            detektPluginId = detektPluginId,
+            ktlintPluginId = ktlintPluginId,
+            detektFormattingDep = detektFormattingDep,
+        )
+    }
 }
 
-fun Project.configureKotlinQuality(isAndroid: Boolean) {
-    pluginManager.apply(libs.plugins.detekt.get().pluginId)
-    pluginManager.apply(libs.plugins.ktlint.get().pluginId)
-    dependencies.add("detektPlugins", libs.detekt.formatting.get())
+fun Project.configureKotlinQuality(
+    isAndroid: Boolean,
+    detektPluginId: String,
+    ktlintPluginId: String,
+    detektFormattingDep: Any,
+) {
+    pluginManager.apply(detektPluginId)
+    pluginManager.apply(ktlintPluginId)
+    dependencies.add("detektPlugins", detektFormattingDep)
 
     extensions.configure<io.gitlab.arturbosch.detekt.extensions.DetektExtension> {
         buildUponDefaultConfig = true
