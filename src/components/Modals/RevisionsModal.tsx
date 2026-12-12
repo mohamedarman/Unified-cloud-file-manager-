@@ -3,6 +3,7 @@ import { X, History, User, Clock, RefreshCw } from 'lucide-react';
 import { CloudFile, FileRevision } from '../../types';
 import { formatDate, humanReadableBytes } from '../../utils/formatters';
 import { cloudProviderService } from '../../services/cloudProviderService';
+import { useFileManager } from '../../context/FileManagerContext';
 
 interface RevisionsModalProps {
   file: CloudFile;
@@ -10,41 +11,30 @@ interface RevisionsModalProps {
 }
 
 export const RevisionsModal: React.FC<RevisionsModalProps> = ({ file, onClose }) => {
+  const { accounts } = useFileManager();
   const [revisions, setRevisions] = useState<FileRevision[]>(file.revisions || []);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const account = accounts.find((a) => a.localId === file.ref.accountId);
+
   useEffect(() => {
     let cancelled = false;
     const loadLiveRevisions = async () => {
-      if (!cloudProviderService.hasLiveToken(file.ref.accountId)) {
+      if (!account || !cloudProviderService.hasLiveToken(file.ref.accountId)) {
         return;
       }
       setLoading(true);
       setErrorMessage(null);
       try {
-        const liveRevs = await cloudProviderService.fetchRevisions(
-          {
-            localId: file.ref.accountId,
-            provider: file.ref.provider,
-            providerAccountId: String(file.ref.accountId),
-            displayEmail: '',
-            displayName: '',
-            badgeLabel: '',
-            color: '#2563EB',
-            state: 'CONNECTED' as any,
-            grantedScopes: ['read'],
-            lastVerifiedAt: Date.now(),
-          },
-          file
-        );
+        const liveRevs = await cloudProviderService.fetchRevisions(account, file);
         if (!cancelled) {
           setRevisions(liveRevs);
         }
       } catch (err: unknown) {
         if (!cancelled) {
           setErrorMessage(
-            err instanceof Error ? err.message : 'Unable to load revisions from provider'
+            err instanceof Error ? err.message : 'Unable to load revisions from Google Drive'
           );
         }
       } finally {
@@ -57,96 +47,84 @@ export const RevisionsModal: React.FC<RevisionsModalProps> = ({ file, onClose })
     return () => {
       cancelled = true;
     };
-  }, [file.ref.accountId, file.ref.fileId, file.ref.provider]);
+  }, [account, file]);
 
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-[#16181D]/40 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 text-slate-900 dark:text-slate-100 transition-colors"
+        className="bg-[#ffffff] dark:bg-[#121928] rounded-xl max-w-lg w-full border border-[#DCE0EC] dark:border-[#222C42] shadow-[0_24px_48px_rgba(23,23,23,0.16)] dark:shadow-[0_24px_48px_rgba(0,0,0,0.55)] p-5 space-y-4 text-[#16181D] dark:text-[#EEF0F4]"
       >
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <History className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            <div>
-              <h3 className="font-semibold text-slate-900 dark:text-white text-sm">Version History</h3>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-xs">{file.name}</p>
+        <div className="flex items-center justify-between pb-3 border-b border-[#DCE0EC] dark:border-[#222C42]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <History className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB] shrink-0" />
+            <div className="min-w-0">
+              <h3 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">Version history</h3>
+              <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] truncate max-w-xs">{file.name}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-            <X className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close version history"
+            className="p-1.5 rounded-lg text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] cursor-pointer"
+          >
+            <X className="w-4 h-4 stroke-[1.5]" />
           </button>
         </div>
 
         {loading ? (
-          <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-500">
-            <RefreshCw className="w-4 h-4 animate-spin text-blue-600" />
-            <span>Querying provider revision history...</span>
+          <div className="py-8 flex items-center justify-center gap-2 text-[13px] text-[#5A606D] dark:text-[#9DA7BB]">
+            <RefreshCw className="w-4 h-4 stroke-[1.5] animate-spin text-[#1E4DD8]" />
+            <span>Querying Google Drive revisions...</span>
           </div>
         ) : errorMessage ? (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-200">
+          <div className="p-3 rounded-lg bg-[#fef2f2] dark:bg-[#2a1416] border border-[#fecaca] dark:border-[#5f2226] text-[12px] text-[#dc2626] dark:text-[#fca5a5]">
             {errorMessage}
           </div>
         ) : revisions.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-            Not available — no revision history returned by provider for this file.
+          <div className="py-8 text-center text-[13px] text-[#5A606D] dark:text-[#9DA7BB]">
+            No revision history returned by Google Drive for this file.
           </div>
         ) : (
           <div className="space-y-2 max-h-80 overflow-y-auto">
             {revisions.map((rev, index) => (
               <div
                 key={rev.id}
-                className={`p-3 rounded-xl border text-xs flex items-center justify-between ${
-                  index === 0
-                    ? 'border-blue-300 bg-blue-50/50 dark:bg-blue-950/30 dark:border-blue-800'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850'
-                }`}
+                className="p-3 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] flex items-center justify-between text-[13px]"
               >
-                <div className="space-y-1">
+                <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
-                      {rev.label || `Revision ${revisions.length - index}`}
+                    <span className="font-medium text-[#16181D] dark:text-[#EEF0F4]">
+                      Revision {revisions.length - index}
                     </span>
-                    {index === 0 && (
-                      <span className="text-[9px] bg-blue-600 text-white px-1.5 py-0.2 rounded font-medium">
-                        Latest
+                    {(index === 0 || rev.label) && (
+                      <span className="text-[12px] font-medium px-2 py-0.5 rounded-full bg-[#ECFDF5] text-[#16a34a] dark:bg-[#122619] dark:text-[#4ade80] border border-[#A7F3D0] dark:border-[#1f442c]">
+                        {rev.label || 'Latest'}
                       </span>
                     )}
                   </div>
-
-                  <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-slate-400" />
-                      {formatDate(rev.modifiedTimeMillis)}
+                  <div className="flex items-center gap-3 text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                    <span className="inline-flex items-center gap-1">
+                      <User className="w-3.5 h-3.5 stroke-[1.5]" />
+                      {rev.modifiedBy || account?.displayEmail || 'Unknown'}
                     </span>
-                    <span className="flex items-center gap-1">
-                      <User className="w-3 h-3 text-slate-400" />
-                      {rev.modifiedBy}
+                    <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                      <Clock className="w-3.5 h-3.5 stroke-[1.5]" />
+                      {formatDate(rev.modifiedTimeMillis)}
                     </span>
                   </div>
                 </div>
-
-                <div className="text-right">
-                  <span className="text-[11px] text-slate-600 dark:text-slate-300 font-medium block">
-                    {humanReadableBytes(rev.sizeBytes)}
-                  </span>
-                </div>
+                <span className="font-mono tabular-nums text-[12px] text-[#5A606D] dark:text-[#9DA7BB] shrink-0">
+                  {humanReadableBytes(rev.sizeBytes)}
+                </span>
               </div>
             ))}
           </div>
         )}
-
-        <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
-          <button
-            onClick={onClose}
-            className="px-4 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
-          >
-            Close
-          </button>
-        </div>
       </div>
     </div>
   );

@@ -48,7 +48,7 @@ service cloud.firestore {
 
     function isValidAccount(data) {
       return data.localId is number &&
-        data.provider in ['GOOGLE_DRIVE', 'ONE_DRIVE', 'DROPBOX', 'BOX'] &&
+        data.provider == 'GOOGLE_DRIVE' &&
         data.displayEmail is string && data.displayEmail.size() <= 254 &&
         data.displayName is string && data.displayName.size() <= 120 &&
         data.state is string && data.state.size() <= 40;
@@ -56,7 +56,7 @@ service cloud.firestore {
 
     function isValidCloudFile(data) {
       return data.ref is map &&
-        data.ref.provider in ['GOOGLE_DRIVE', 'ONE_DRIVE', 'DROPBOX', 'BOX'] &&
+        data.ref.provider == 'GOOGLE_DRIVE' &&
         data.ref.accountId is number &&
         data.ref.fileId is string && data.ref.fileId.size() <= 256 &&
         data.name is string && data.name.size() > 0 && data.name.size() <= 512 &&
@@ -66,7 +66,7 @@ service cloud.firestore {
     }
 
     function isValidQuota(data) {
-      return data.providerId in ['GOOGLE_DRIVE', 'ONE_DRIVE', 'DROPBOX', 'BOX'] &&
+      return data.providerId == 'GOOGLE_DRIVE' &&
         data.accountId is number &&
         data.usedBytes is number && data.usedBytes >= 0;
     }

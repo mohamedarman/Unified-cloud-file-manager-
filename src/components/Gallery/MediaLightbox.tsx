@@ -10,7 +10,7 @@ import {
   ExternalLink,
   Play,
 } from 'lucide-react';
-import { CloudFile } from '../../types';
+import { CloudFile, cacheKey } from '../../types';
 import { useFileManager } from '../../context/FileManagerContext';
 import { AccountBadge } from '../FileBrowser/AccountBadge';
 import {
@@ -140,26 +140,56 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
         <div className="max-h-full max-w-full flex items-center justify-center">
           {isVideo ? (
             <div className="relative flex flex-col items-center">
-              <img
-                src={currentMedia.thumbnailLink}
-                alt={currentMedia.name}
-                className="max-h-[75vh] max-w-[85vw] object-contain rounded-lg shadow-2xl"
-              />
-              <div className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg">
-                <div className="w-16 h-16 rounded-full bg-blue-600/90 text-white flex items-center justify-center shadow-lg hover:scale-105 transition cursor-pointer">
-                  <Play className="w-8 h-8 fill-white ml-1" />
+              {currentMedia.thumbnailLink ? (
+                <img
+                  src={currentMedia.thumbnailLink}
+                  alt={currentMedia.name}
+                  className="max-h-[75vh] max-w-[85vw] object-contain rounded-lg shadow-2xl"
+                />
+              ) : (
+                <div className="w-[70vw] max-w-md h-64 rounded-lg bg-slate-900 border border-white/10 flex flex-col items-center justify-center text-white/60 gap-2">
+                  <Play className="w-10 h-10" />
+                  <span className="text-xs px-4 truncate max-w-full">{currentMedia.name}</span>
                 </div>
-              </div>
-              <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-xs px-3 py-1 rounded text-xs">
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (currentMedia.webViewLink) {
+                    window.open(currentMedia.webViewLink, '_blank', 'noopener,noreferrer');
+                  } else {
+                    void downloadFile(currentMedia);
+                  }
+                }}
+                aria-label="Open or download video"
+                className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg cursor-pointer"
+              >
+                <span className="w-16 h-16 rounded-full bg-[#1E4DD8] hover:bg-[#155db8] text-white flex items-center justify-center shadow-lg transition-colors duration-150">
+                  <Play className="w-8 h-8 fill-white ml-1" />
+                </span>
+              </button>
+              <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-xs px-3 py-1 rounded text-xs pointer-events-none">
                 Duration: {formatDuration(currentMedia.durationSeconds)}
               </div>
             </div>
-          ) : (
+          ) : currentMedia.thumbnailLink ? (
             <img
               src={currentMedia.thumbnailLink}
               alt={currentMedia.name}
               className="max-h-[80vh] max-w-[90vw] object-contain rounded-lg shadow-2xl select-none"
             />
+          ) : (
+            <div className="p-8 rounded-xl bg-slate-900 border border-white/10 text-center space-y-2 text-white/70">
+              <p className="text-sm font-medium text-white">{currentMedia.name}</p>
+              <p className="text-xs text-white/50">No preview thumbnail returned by Google Drive.</p>
+              <button
+                type="button"
+                onClick={() => void downloadFile(currentMedia)}
+                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer"
+              >
+                Download Original
+              </button>
+            </div>
           )}
         </div>
 
@@ -167,61 +197,61 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
         {currentIndex < mediaFiles.length - 1 && (
           <button
             onClick={handleNext}
-            className="absolute right-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/40 hover:bg-black/70 text-white/80 hover:text-white transition z-20"
+            className="absolute right-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-black/45 hover:bg-black/75 text-white/80 hover:text-white transition-colors z-20 cursor-pointer"
           >
-            <ChevronRight className="w-6 h-6" />
+            <ChevronRight className="w-5 h-5 stroke-[1.5]" />
           </button>
         )}
 
         {/* Side Info Drawer */}
         {showInfo && (
-          <div className="absolute right-4 top-4 bottom-4 w-80 bg-slate-900/95 backdrop-blur-md rounded-xl border border-white/10 p-4 text-xs space-y-4 overflow-y-auto z-30 shadow-2xl text-slate-200">
-            <div className="flex items-center justify-between pb-2 border-b border-white/10 font-semibold text-white">
-              <span>Media Details</span>
-              <button onClick={() => setShowInfo(false)} className="text-white/60 hover:text-white">
-                <X className="w-4 h-4" />
+          <div className="absolute right-4 top-4 bottom-4 w-80 bg-[#0B101B]/95 backdrop-blur-md rounded-xl border border-[#222C42] p-4 text-[12px] space-y-4 overflow-y-auto z-30 shadow-2xl text-[#EEF0F4]">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[#222C42] font-medium text-[#EEF0F4]">
+              <span>Media details</span>
+              <button onClick={() => setShowInfo(false)} className="text-[#9DA7BB] hover:text-[#EEF0F4] cursor-pointer">
+                <X className="w-4 h-4 stroke-[1.5]" />
               </button>
             </div>
 
             <div className="space-y-3">
               <div>
-                <span className="text-white/50 block mb-0.5">Google Drive Account</span>
-                <div className="font-medium text-white">{account?.displayName}</div>
-                <div className="text-[11px] text-white/60">{account?.displayEmail}</div>
+                <span className="text-[#9DA7BB] block mb-0.5">Google Drive account</span>
+                <div className="font-medium text-[#EEF0F4]">{account?.displayName}</div>
+                <div className="text-[12px] text-[#9DA7BB]">{account?.displayEmail}</div>
               </div>
 
               <div>
-                <span className="text-white/50 block mb-0.5">File Name</span>
-                <span className="text-white font-medium break-all">{currentMedia.name}</span>
+                <span className="text-[#9DA7BB] block mb-0.5">File name</span>
+                <span className="text-[#EEF0F4] font-medium break-all">{currentMedia.name}</span>
               </div>
 
               <div>
-                <span className="text-white/50 block mb-0.5">MIME Type</span>
-                <span className="font-mono text-[11px] text-white/80">{currentMedia.mimeType}</span>
+                <span className="text-[#9DA7BB] block mb-0.5">MIME type</span>
+                <span className="font-mono text-[12px] text-[#9DA7BB]">{currentMedia.mimeType}</span>
               </div>
 
               <div>
-                <span className="text-white/50 block mb-0.5">File Size</span>
-                <span>{humanReadableBytes(currentMedia.sizeBytes)}</span>
+                <span className="text-[#9DA7BB] block mb-0.5">Size</span>
+                <span className="font-mono tabular-nums">{humanReadableBytes(currentMedia.sizeBytes)}</span>
               </div>
 
               {currentMedia.dimensions && (
                 <div>
-                  <span className="text-white/50 block mb-0.5">Resolution</span>
-                  <span>
+                  <span className="text-[#9DA7BB] block mb-0.5">Resolution</span>
+                  <span className="font-mono tabular-nums">
                     {currentMedia.dimensions.width} × {currentMedia.dimensions.height} px
                   </span>
                 </div>
               )}
 
               <div>
-                <span className="text-white/50 block mb-0.5">Date Modified</span>
-                <span>{formatDate(currentMedia.modifiedTimeMillis)}</span>
+                <span className="text-[#9DA7BB] block mb-0.5">Modified</span>
+                <span className="font-mono tabular-nums">{formatDate(currentMedia.modifiedTimeMillis)}</span>
               </div>
 
               <div>
-                <span className="text-white/50 block mb-0.5">Cloud File ID</span>
-                <span className="font-mono text-[10px] text-white/60 break-all">
+                <span className="text-[#9DA7BB] block mb-0.5">Drive ID</span>
+                <span className="font-mono text-[12px] text-[#9DA7BB] break-all">
                   {currentMedia.ref.fileId}
                 </span>
               </div>
@@ -237,15 +267,22 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
       >
         {mediaFiles.map((m, idx) => (
           <button
-            key={m.ref.fileId}
+            type="button"
+            key={cacheKey(m.ref)}
             onClick={() => onSelectIndex(idx)}
-            className={`w-12 h-12 rounded-lg overflow-hidden shrink-0 border-2 transition ${
+            className={`w-12 h-12 rounded-lg overflow-hidden shrink-0 border-2 transition-colors cursor-pointer bg-[#121928] ${
               idx === currentIndex
-                ? 'border-blue-500 scale-105 shadow-md'
-                : 'border-transparent opacity-50 hover:opacity-100'
+                ? 'border-[#1E4DD8]'
+                : 'border-transparent opacity-55 hover:opacity-100'
             }`}
           >
-            <img src={m.thumbnailLink} alt={m.name} className="w-full h-full object-cover" />
+            {m.thumbnailLink ? (
+              <img src={m.thumbnailLink} alt={m.name} className="w-full h-full object-cover" />
+            ) : (
+              <span className="w-full h-full flex items-center justify-center text-[12px] font-mono text-[#9DA7BB]">
+                {m.mimeType.startsWith('video/') ? 'VID' : 'IMG'}
+              </span>
+            )}
           </button>
         ))}
       </div>

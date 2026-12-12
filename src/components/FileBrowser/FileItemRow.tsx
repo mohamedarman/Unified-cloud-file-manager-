@@ -1,5 +1,5 @@
 import React from 'react';
-import { Star, Download, Eye, Trash2, RotateCcw } from 'lucide-react';
+import { Star, Download, Trash2, RotateCcw } from 'lucide-react';
 import { CloudFile, cacheKey } from '../../types';
 import { useFileManager } from '../../context/FileManagerContext';
 import { FileIcon, getFileTypeDetails } from './FileIcon';
@@ -34,8 +34,10 @@ export const FileItemRow: React.FC<FileItemRowProps> = ({
     <tr
       onClick={() => onOpenDetails(file)}
       onDoubleClick={() => onDoubleClick(file)}
-      className={`group border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/80 dark:hover:bg-slate-850 cursor-pointer text-xs select-none transition ${
-        isSelected ? 'bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-50 dark:hover:bg-blue-950/50' : ''
+      className={`group border-b border-[#ECEEF4] dark:border-[#222C42] cursor-pointer text-[13px] select-none transition-colors duration-150 ${
+        isSelected
+          ? 'bg-[#EFF4FF] dark:bg-[#182236]'
+          : 'hover:bg-[#F5F6FA] dark:hover:bg-[#182236]/60'
       }`}
     >
       {/* Checkbox */}
@@ -45,17 +47,15 @@ export const FileItemRow: React.FC<FileItemRowProps> = ({
           checked={isSelected}
           onChange={() => toggleSelectFile(key)}
           onClick={(e) => e.stopPropagation()}
-          className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+          aria-label={`Select ${file.name}`}
+          className="w-4 h-4 rounded accent-[#1E4DD8] cursor-pointer"
         />
       </td>
 
-      {/* Name, Icon, and MIME Type Badge */}
+      {/* Name & File Meta */}
       <td className="px-3 py-2.5 max-w-xs md:max-w-md">
-        <div className="flex items-center gap-2.5">
-          {/* Form-factor icon box with soft category backdrop */}
-          <div
-            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${fileMeta.bgLightClass} dark:bg-slate-800 ${fileMeta.borderClass} dark:border-slate-700`}
-          >
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42]">
             <FileIcon
               mimeType={file.mimeType}
               fileName={file.name}
@@ -65,91 +65,88 @@ export const FileItemRow: React.FC<FileItemRowProps> = ({
           </div>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span
-                className="font-medium text-slate-800 dark:text-slate-200 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition"
-                title={file.name}
-              >
-                {file.name}
-              </span>
-              <span
-                className={`text-[9px] font-bold font-mono px-1.5 py-0.2 rounded border shadow-2xs uppercase tracking-wider shrink-0 hidden sm:inline-block ${fileMeta.bgLightClass} dark:bg-slate-800 ${fileMeta.borderClass} dark:border-slate-700 ${fileMeta.textColorClass}`}
-              >
-                {fileMeta.badgeText}
-              </span>
-            </div>
-            <span className="text-[10px] text-slate-400 dark:text-slate-500 block truncate">
-              {fileMeta.label} • {file.isFolder ? 'Folder' : humanReadableBytes(file.sizeBytes)} • {formatDate(file.modifiedTimeMillis)}
+            <span
+              className="font-medium text-[#16181D] dark:text-[#EEF0F4] truncate block"
+              title={file.name}
+            >
+              {file.name}
+            </span>
+            <span className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] block truncate">
+              {fileMeta.label} ({file.isFolder ? 'Folder' : humanReadableBytes(file.sizeBytes)})
             </span>
           </div>
         </div>
       </td>
 
-      {/* Account Attribution Badge */}
+      {/* Account Attribution */}
       <td className="px-3 py-2.5 whitespace-nowrap">
         <AccountBadge accountId={file.ref.accountId} showEmail />
       </td>
 
       {/* Modified Date */}
-      <td className="px-3 py-2.5 text-slate-500 dark:text-slate-400 whitespace-nowrap hidden sm:table-cell">
+      <td className="px-3 py-2.5 text-[#5A606D] dark:text-[#9DA7BB] whitespace-nowrap hidden sm:table-cell font-mono text-[12px] tabular-nums">
         {formatDate(file.modifiedTimeMillis)}
       </td>
 
-      {/* File Size */}
-      <td className="px-3 py-2.5 text-slate-500 dark:text-slate-400 whitespace-nowrap hidden md:table-cell font-mono text-[11px]">
+      {/* Size */}
+      <td className="px-3 py-2.5 text-[#5A606D] dark:text-[#9DA7BB] whitespace-nowrap hidden md:table-cell font-mono text-[12px] tabular-nums">
         {file.isFolder ? '—' : humanReadableBytes(file.sizeBytes)}
       </td>
 
-      {/* Quick Actions */}
+      {/* Row Actions */}
       <td className="px-3 py-2.5 text-right whitespace-nowrap">
         <div className="flex items-center justify-end gap-1">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               toggleStar(file);
             }}
-            className={`p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition ${
-              file.isStarred ? 'text-amber-500 fill-amber-500' : 'text-slate-400 opacity-0 group-hover:opacity-100'
+            className={`w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[#ECEEF4] dark:hover:bg-[#182236] transition-colors duration-150 cursor-pointer ${
+              file.isStarred ? 'text-[#B7791F]' : 'text-[#5A606D] dark:text-[#9DA7BB] opacity-0 group-hover:opacity-100'
             }`}
-            title={file.isStarred ? 'Starred' : 'Star file'}
+            title={file.isStarred ? 'Unstar' : 'Star'}
           >
-            <Star className={`w-4 h-4 ${file.isStarred ? 'fill-amber-400' : ''}`} />
+            <Star className={`w-4 h-4 stroke-[1.5] ${file.isStarred ? 'fill-[#D97706]' : ''}`} />
           </button>
 
           {!file.isFolder && (
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                downloadFile(file);
+                void downloadFile(file);
               }}
-              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-blue-600 transition opacity-0 group-hover:opacity-100"
-              title="Download File"
+              className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] transition-colors duration-150 opacity-0 group-hover:opacity-100 cursor-pointer"
+              title="Download"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4 stroke-[1.5]" />
             </button>
           )}
 
           {file.isTrashed ? (
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 restoreFile(file);
               }}
-              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-emerald-600 transition opacity-0 group-hover:opacity-100 cursor-pointer"
+              className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#0E7C7B] dark:hover:text-[#2DD4BF] transition-colors duration-150 opacity-0 group-hover:opacity-100 cursor-pointer"
               title="Restore from Trash"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-4 h-4 stroke-[1.5]" />
             </button>
           ) : (
             <button
+              type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 trashFile(file);
               }}
-              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-rose-600 transition opacity-0 group-hover:opacity-100 cursor-pointer"
+              className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#B91C1C] dark:hover:text-[#F87171] transition-colors duration-150 opacity-0 group-hover:opacity-100 cursor-pointer"
               title="Move to Trash"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="w-4 h-4 stroke-[1.5]" />
             </button>
           )}
         </div>

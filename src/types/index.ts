@@ -1,6 +1,6 @@
-// Multi-Cloud Domain Types supporting Google Drive, Microsoft OneDrive, Dropbox, and Box
+// Google Drive Domain Types for Multi-Account Gmail Workspace
 
-export type ProviderId = 'GOOGLE_DRIVE' | 'ONE_DRIVE' | 'DROPBOX' | 'BOX';
+export type ProviderId = 'GOOGLE_DRIVE';
 
 export type LocalAccountId = number;
 
@@ -23,30 +23,6 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     brandColor: '#1a73e8',
     defaultQuotaBytes: 15 * 1024 * 1024 * 1024, // 15 GB
     manageUrl: 'https://one.google.com/storage',
-  },
-  ONE_DRIVE: {
-    id: 'ONE_DRIVE',
-    name: 'Microsoft OneDrive',
-    shortName: 'OneDrive',
-    brandColor: '#0078d4',
-    defaultQuotaBytes: 5 * 1024 * 1024 * 1024, // 5 GB
-    manageUrl: 'https://onedrive.live.com/?v=managestorage',
-  },
-  DROPBOX: {
-    id: 'DROPBOX',
-    name: 'Dropbox',
-    shortName: 'Dropbox',
-    brandColor: '#0061ff',
-    defaultQuotaBytes: 2 * 1024 * 1024 * 1024, // 2 GB
-    manageUrl: 'https://www.dropbox.com/account/plan',
-  },
-  BOX: {
-    id: 'BOX',
-    name: 'Box Cloud',
-    shortName: 'Box',
-    brandColor: '#0061d5',
-    defaultQuotaBytes: 10 * 1024 * 1024 * 1024, // 10 GB
-    manageUrl: 'https://app.box.com/account',
   },
 };
 

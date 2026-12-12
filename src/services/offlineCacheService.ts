@@ -37,6 +37,7 @@ export interface AndroidNativeBridge {
   ) => boolean;
   storeAccountTokenJson?: (payloadJson: string) => boolean;
   getStoredTokenStatusJson?: (accountId: number) => string;
+  restoreAccountSessionJson?: (accountId: number) => string;
   revokeAndPurgeAccount?: (accountId: number) => boolean;
   enqueuePendingOperationJson?: (
     accountId: number,

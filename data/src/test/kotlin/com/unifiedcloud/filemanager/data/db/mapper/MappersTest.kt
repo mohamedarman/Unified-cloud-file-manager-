@@ -63,8 +63,8 @@ class MappersTest {
                 isOfflineAvailable = true,
                 syncState = FileSyncState.SYNCED.name,
             )
-        val domainFile = entity.toDomain(ProviderId.ONE_DRIVE)
-        assertEquals(ProviderId.ONE_DRIVE, domainFile.ref.provider)
+        val domainFile = entity.toDomain(ProviderId.GOOGLE_DRIVE)
+        assertEquals(ProviderId.GOOGLE_DRIVE, domainFile.ref.provider)
         assertEquals(LocalAccountId(2L), domainFile.ref.accountId)
         assertEquals(ProviderFileId("provider_file_99"), domainFile.ref.fileId)
         assertEquals("Architecture.pdf", domainFile.name)

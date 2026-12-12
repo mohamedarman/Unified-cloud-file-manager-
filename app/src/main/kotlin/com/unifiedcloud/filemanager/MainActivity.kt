@@ -347,34 +347,60 @@ private fun handleWebViewDownload(
     val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
     val resolvedMime = mimeType ?: "application/octet-stream"
     if (parsed.scheme == "blob" || parsed.scheme == "data") {
-        val quotedUrl = JSONObject.quote(url)
-        val quotedName = JSONObject.quote(fileName)
-        val quotedMime = JSONObject.quote(resolvedMime)
-        val script =
-            """
-            (function() {
-              fetch($quotedUrl)
-                .then(function(r) { return r.blob(); })
-                .then(function(b) {
-                  var reader = new FileReader();
-                  reader.onloadend = function() {
-                    var bridge = window.UnifiedCloudBridge;
-                    if (bridge && reader.result) {
-                      bridge.saveDownloadedFileBase64(
-                        $quotedName,
-                        $quotedMime,
-                        String(reader.result)
-                      );
-                    }
-                  };
-                  reader.readAsDataURL(b);
-                });
-            })();
-            """.trimIndent()
-        webView.evaluateJavascript(script, null)
+        bridgeBlobOrDataDownload(webView, url, fileName, resolvedMime)
         return
     }
-    if (parsed.scheme != "https") return
+    if (parsed.scheme == "https") {
+        enqueueHttpsDownload(context, parsed, fileName, resolvedMime, userAgent)
+    }
+}
+
+private fun bridgeBlobOrDataDownload(
+    webView: WebView,
+    url: String,
+    fileName: String,
+    resolvedMime: String,
+) {
+    val quotedUrl = JSONObject.quote(url)
+    val quotedName = JSONObject.quote(fileName)
+    val quotedMime = JSONObject.quote(resolvedMime)
+    val script =
+        """
+        (function() {
+          fetch($quotedUrl)
+            .then(function(r) { return r.blob(); })
+            .then(function(b) {
+              var reader = new FileReader();
+              reader.onloadend = function() {
+                var bridge = window.UnifiedCloudBridge;
+                if (bridge && reader.result) {
+                  bridge.saveDownloadedFileBase64(
+                    $quotedName,
+                    $quotedMime,
+                    String(reader.result)
+                  );
+                }
+              };
+              reader.readAsDataURL(b);
+            });
+        })();
+        """.trimIndent()
+    webView.evaluateJavascript(script, null)
+}
+
+private fun enqueueHttpsDownload(
+    context: Context,
+    parsed: Uri,
+    fileName: String,
+    resolvedMime: String,
+    userAgent: String?,
+) {
+    val usePublicDownloads =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) == PackageManager.PERMISSION_GRANTED
     runCatching {
         val request =
             DownloadManager.Request(parsed).apply {
@@ -386,7 +412,11 @@ private fun handleWebViewDownload(
                 setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED,
                 )
-                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                if (usePublicDownloads) {
+                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                } else {
+                    setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
+                }
             }
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
         dm?.enqueue(request)
@@ -515,7 +545,7 @@ fun LoadingOverlay() {
             )
             Spacer(modifier = Modifier.height(SPACING_MEDIUM.dp))
             Text(
-                "Unified Cloud File Manager",
+                "DriveHub Multi-Gmail Manager",
                 color = Color(TEXT_PRIMARY_COLOR),
                 fontSize = TEXT_SIZE_TITLE.sp,
                 fontWeight = FontWeight.SemiBold,

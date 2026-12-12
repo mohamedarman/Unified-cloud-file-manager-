@@ -1,12 +1,14 @@
 package com.unifiedcloud.filemanager.cloud.provider
 
 import com.unifiedcloud.filemanager.cloud.google.quota.QuotaGovernor
+import com.unifiedcloud.filemanager.domain.error.AppError
 import com.unifiedcloud.filemanager.domain.model.ByteRange
 import com.unifiedcloud.filemanager.domain.model.FileQuery
 import com.unifiedcloud.filemanager.domain.model.LocalAccountId
 import com.unifiedcloud.filemanager.domain.model.ProviderFileId
 import com.unifiedcloud.filemanager.domain.model.ProviderId
 import com.unifiedcloud.filemanager.domain.model.TransferDestination
+import com.unifiedcloud.filemanager.domain.util.appErrorOrNull
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -18,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.util.concurrent.atomic.AtomicInteger
 
 class HttpCloudProviderTest {
     private lateinit var server: MockWebServer
@@ -66,7 +69,7 @@ class HttpCloudProviderTest {
         }
 
     @Test
-    fun `listFiles parses files and nextPageToken and sends Bearer header`() =
+    fun `listFiles parses files and nextPageToken and handles json null fields`() =
         runTest {
             server.enqueue(
                 MockResponse()
@@ -83,6 +86,7 @@ class HttpCloudProviderTest {
                               "size": "2048",
                               "starred": true,
                               "trashed": false,
+                              "thumbnailLink": null,
                               "webViewLink": "https://drive.google.com/file/d/file_1/view"
                             }
                           ]
@@ -96,15 +100,17 @@ class HttpCloudProviderTest {
             val page = result.getOrThrow()
             assertEquals("page_2", page.nextPageToken)
             assertEquals(1, page.items.size)
-            assertEquals("Q4_Report.pdf", page.items.first().name)
-            assertEquals("https://drive.google.com/file/d/file_1/view", page.items.first().webViewLink)
+            val file = page.items.first()
+            assertEquals("Q4_Report.pdf", file.name)
+            assertEquals(null, file.thumbnailLink)
+            assertEquals("https://drive.google.com/file/d/file_1/view", file.webViewLink)
 
             val recorded = server.takeRequest()
             assertEquals("Bearer test_bearer_token", recorded.getHeader("Authorization"))
         }
 
     @Test
-    fun `zero-byte upload completes with 0 of 0 progress without NaN or failure`() =
+    fun `zero-byte upload uses multipart uploadType and completes cleanly`() =
         runTest {
             server.enqueue(
                 MockResponse()
@@ -126,7 +132,7 @@ class HttpCloudProviderTest {
                 provider.upload(
                     accountId = account,
                     source = ByteArrayInputStream(ByteArray(0)),
-                    parentFolderId = null,
+                    parentFolderId = ProviderFileId("parent_folder"),
                     name = "empty.txt",
                     mimeType = "text/plain",
                     sizeBytes = 0L,
@@ -138,10 +144,16 @@ class HttpCloudProviderTest {
             assertTrue(result.isSuccess)
             assertEquals(0L, result.getOrThrow().sizeBytes)
             assertTrue(progressUpdates.contains(0L to 0L))
+
+            val recorded = server.takeRequest()
+            assertTrue(recorded.path?.contains("uploadType=multipart") == true)
+            val bodyStr = recorded.body.readUtf8()
+            assertTrue(bodyStr.contains("empty.txt"))
+            assertTrue(bodyStr.contains("parent_folder"))
         }
 
     @Test
-    fun `move rejects moving a folder into itself or its descendant before making network request`() =
+    fun `move rejects cycles and sends removeParents when moving to another parent`() =
         runTest {
             val parent = ProviderFileId("parent_folder")
             val child = ProviderFileId("child_folder")
@@ -152,6 +164,19 @@ class HttpCloudProviderTest {
             val descendantMove = provider.move(account, parent, child)
             assertFalse(descendantMove.isSuccess)
             assertEquals(0, server.requestCount)
+
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setBody(
+                        """{"id":"child_folder","name":"Child","mimeType":"application/vnd.google-apps.folder"}""",
+                    ),
+            )
+            val rootMove = provider.move(account, child, null)
+            assertTrue(rootMove.isSuccess)
+            val recorded = server.takeRequest()
+            assertTrue(recorded.path?.contains("addParents=root") == true)
+            assertTrue(recorded.path?.contains("removeParents=parent_folder") == true)
         }
 
     @Test
@@ -187,123 +212,73 @@ class HttpCloudProviderTest {
         }
 
     @Test
-    fun `onedrive provider lists children and parses quota`() =
+    fun `getRecentFiles requests non-trashed files ordered by recency and getRevisionContent fetches revision`() =
         runTest {
-            val oneDrive =
-                HttpCloudProvider(
-                    providerId = ProviderId.ONE_DRIVE,
-                    httpClient = OkHttpClient(),
-                    tokenProvider = { Result.success("od_token") },
-                    quotaGovernor = QuotaGovernor(),
-                    baseUrlOverride = server.url("/me/drive").toString(),
-                )
             server.enqueue(
                 MockResponse()
                     .setResponseCode(200)
-                    .setBody("""{"quota":{"used":1024,"total":20480}}"""),
+                    .setBody("""{"files":[{"id":"recent_1","name":"Deck.pdf","mimeType":"application/pdf"}]}"""),
             )
             server.enqueue(
                 MockResponse()
                     .setResponseCode(200)
-                    .setBody("""{"value":[{"id":"od_1","name":"Notes.docx","size":512}]}"""),
+                    .setBody("rev-1-bytes"),
             )
 
-            val quota = oneDrive.getQuotaInfo(account).getOrThrow()
-            assertEquals(1_024L, quota.usedBytes)
-            assertEquals(20_480L, quota.limitBytes)
+            val recent = provider.getRecentFiles(account, limit = 10)
+            assertTrue(recent.isSuccess)
+            assertEquals("Deck.pdf", recent.getOrThrow().first().name)
+            val recentReq = server.takeRequest()
+            assertTrue(recentReq.path?.contains("orderBy=") == true)
 
-            val files = oneDrive.listFiles(FileQuery(accountId = account, parentFolderId = null)).getOrThrow()
-            assertEquals(1, files.items.size)
-            assertEquals("Notes.docx", files.items.first().name)
-            assertTrue(server.takeRequest().path?.contains("/me/drive") == true)
-            assertTrue(server.takeRequest().path?.contains("/me/drive/root/children") == true)
+            val rev = provider.getRevisionContent(account, ProviderFileId("file_1"), "rev_42")
+            assertTrue(rev.isSuccess)
+            val revText = rev.getOrThrow().use { it.openStream().readBytes().decodeToString() }
+            assertEquals("rev-1-bytes", revText)
+            val revReq = server.takeRequest()
+            assertTrue(revReq.path?.contains("/files/file_1/revisions/rev_42") == true)
         }
 
     @Test
-    fun `dropbox provider parses folder entries and rejects unsupported trash or star operations`() =
+    fun `401 triggers single token refresh retry and 429 preserves Retry-After`() =
         runTest {
-            val dropbox =
+            val refreshCalls = AtomicInteger(0)
+            val refreshingProvider =
                 HttpCloudProvider(
-                    providerId = ProviderId.DROPBOX,
+                    providerId = ProviderId.GOOGLE_DRIVE,
                     httpClient = OkHttpClient(),
-                    tokenProvider = { Result.success("dbx_token") },
+                    tokenProvider = { Result.success("expired_token") },
                     quotaGovernor = QuotaGovernor(),
-                    baseUrlOverride = server.url("/2").toString(),
+                    baseUrlOverride = server.url("/drive/v3").toString(),
+                    tokenRefresher = {
+                        refreshCalls.incrementAndGet()
+                        Result.success("fresh_token")
+                    },
                 )
+
+            server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"code":401}}"""))
             server.enqueue(
                 MockResponse()
                     .setResponseCode(200)
-                    .setBody("""{"used":4096,"allocation":{"allocated":16384}}"""),
+                    .setBody("""{"storageQuota":{"usage":"10","limit":"100"}}"""),
             )
-            val dropboxBody =
-                """
-                {
-                  "entries": [
-                    {
-                      ".tag": "file",
-                      "id": "id:abc",
-                      "path_lower": "/spec.txt",
-                      "name": "spec.txt",
-                      "size": 128
-                    }
-                  ],
-                  "has_more": false
-                }
-                """.trimIndent()
+
+            val quota = refreshingProvider.getQuotaInfo(account)
+            assertTrue(quota.isSuccess)
+            assertEquals(1, refreshCalls.get())
+            assertEquals("Bearer expired_token", server.takeRequest().getHeader("Authorization"))
+            assertEquals("Bearer fresh_token", server.takeRequest().getHeader("Authorization"))
+
             server.enqueue(
                 MockResponse()
-                    .setResponseCode(200)
-                    .setBody(dropboxBody),
+                    .setResponseCode(429)
+                    .addHeader("Retry-After", "7")
+                    .setBody("""{"error":{"errors":[{"reason":"userRateLimitExceeded"}]}}"""),
             )
-
-            val quota = dropbox.getQuotaInfo(account).getOrThrow()
-            assertEquals(4_096L, quota.usedBytes)
-            assertEquals(16_384L, quota.limitBytes)
-
-            val page = dropbox.listFiles(FileQuery(accountId = account, parentFolderId = null)).getOrThrow()
-            assertEquals(1, page.items.size)
-            assertEquals("/spec.txt", page.items.first().ref.fileId.value)
-
-            assertTrue(dropbox.trash(account, ProviderFileId("/spec.txt")).isFailure)
-            assertTrue(dropbox.setStarred(account, ProviderFileId("/spec.txt"), true).isFailure)
-        }
-
-    @Test
-    fun `box provider lists items and uploads multipart file`() =
-        runTest {
-            val box =
-                HttpCloudProvider(
-                    providerId = ProviderId.BOX,
-                    httpClient = OkHttpClient(),
-                    tokenProvider = { Result.success("box_token") },
-                    quotaGovernor = QuotaGovernor(),
-                    baseUrlOverride = server.url("/2.0").toString(),
-                )
-            server.enqueue(
-                MockResponse()
-                    .setResponseCode(200)
-                    .setBody("""{"space_used":256,"space_amount":8192}"""),
-            )
-            server.enqueue(
-                MockResponse()
-                    .setResponseCode(200)
-                    .setBody("""{"id":"box_99","name":"hello.txt","type":"file","size":5}"""),
-            )
-
-            val quota = box.getQuotaInfo(account).getOrThrow()
-            assertEquals(256L, quota.usedBytes)
-            assertEquals(8_192L, quota.limitBytes)
-
-            val uploaded =
-                box.upload(
-                    accountId = account,
-                    source = ByteArrayInputStream("hello".encodeToByteArray()),
-                    parentFolderId = null,
-                    name = "hello.txt",
-                    mimeType = "text/plain",
-                    sizeBytes = 5L,
-                ).getOrThrow()
-            assertEquals("box_99", uploaded.ref.fileId.value)
-            assertEquals("hello.txt", uploaded.name)
+            val rateLimited = refreshingProvider.getQuotaInfo(account)
+            assertTrue(rateLimited.isFailure)
+            val appError = rateLimited.appErrorOrNull()
+            assertTrue(appError is AppError.RateLimited)
+            assertEquals(7_000L, (appError as AppError.RateLimited).retryAfterMillis)
         }
 }

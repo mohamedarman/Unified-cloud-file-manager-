@@ -9,14 +9,22 @@
  * - PBKDF2-HMAC-SHA256 local credential verification for offline/test environments
  */
 
+export const ADMIN_EMAIL = 'mohamedarman536@gmail.com';
+
 export interface AuthUser {
   id: string;
   email: string;
   name: string;
   avatarUrl?: string;
   provider: 'google' | 'email';
+  emailVerified?: boolean;
   createdAt: number;
   lastLoginAt?: number;
+}
+
+export function isVerifiedAdmin(user: AuthUser | null | undefined): boolean {
+  if (!user) return false;
+  return Boolean(user.emailVerified === true && user.email.trim().toLowerCase() === ADMIN_EMAIL);
 }
 
 export interface AuthSession {
@@ -31,6 +39,7 @@ export interface VerifiedOAuthIdentity {
   email: string;
   displayName?: string | null;
   idToken: string;
+  emailVerified?: boolean;
   photoUrl?: string | null;
 }
 
@@ -42,6 +51,7 @@ interface StoredUserRecord {
   passwordHashHex: string;
   iterations: number;
   provider: 'google' | 'email';
+  emailVerified?: boolean;
   createdAt: number;
   lastLoginAt?: number;
 }
@@ -334,6 +344,7 @@ class AuthService {
         passwordHashHex,
         iterations: PBKDF2_ITERATIONS,
         provider: 'google',
+        emailVerified: Boolean(identity.emailVerified),
         createdAt: Date.now(),
         lastLoginAt: Date.now(),
       };
@@ -341,6 +352,7 @@ class AuthService {
       this.saveVault(vault);
     } else {
       record.id = identity.uid;
+      record.emailVerified = Boolean(identity.emailVerified);
       record.lastLoginAt = Date.now();
       vault.set(email, record);
       this.saveVault(vault);
@@ -488,6 +500,7 @@ class AuthService {
       email: record.email,
       name: record.name,
       provider: record.provider,
+      emailVerified: Boolean(record.emailVerified),
       createdAt: record.createdAt,
       lastLoginAt: record.lastLoginAt,
       avatarUrl: generateLocalInitialsAvatar(record.name, record.provider),

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Cloud,
   Mail,
   Lock,
   Eye,
@@ -8,12 +7,16 @@ import {
   User,
   ArrowRight,
   ArrowLeft,
-  ShieldCheck,
   CheckCircle2,
   Compass,
+  ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { OnboardingModal } from '../Onboarding/OnboardingModal';
+import {
+  DriveHubLogo,
+  GoogleDriveGlyph,
+} from '../common/BrandGraphics';
 
 export const LoginPage: React.FC = () => {
   const {
@@ -23,6 +26,7 @@ export const LoginPage: React.FC = () => {
     sendPasswordReset,
     sessionError,
     clearSessionError,
+    isFirebaseConfigured,
   } = useAuth();
 
   const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
@@ -159,65 +163,130 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  const heroImageUrl = `${import.meta.env.BASE_URL}hero-prism.jpg`;
+
   return (
-    <div className="min-h-screen w-full flex flex-col justify-between bg-gradient-to-b from-slate-50 via-slate-100 to-slate-200 text-slate-900 font-sans p-4 sm:p-6 selection:bg-blue-100 overflow-y-auto">
+    <div className="min-h-screen w-full relative flex flex-col justify-between bg-[#0B101B] text-[#EEF0F4] font-sans p-4 sm:p-6 selection:bg-[#1E4DD8]/30 overflow-x-hidden overflow-y-auto">
+      {/* Studio Backdrop — Seamless Prussian Obsidian Scene */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        <img
+          src={heroImageUrl}
+          alt=""
+          className="hidden lg:block absolute right-0 top-1/2 -translate-y-1/2 w-[78vw] max-w-[1280px] h-[82vh] object-cover object-right opacity-70 select-none"
+          style={{
+            WebkitMaskImage:
+              'radial-gradient(ellipse 74% 74% at 68% 50%, #000 35%, transparent 86%)',
+            maskImage:
+              'radial-gradient(ellipse 74% 74% at 68% 50%, #000 35%, transparent 86%)',
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0B101B] via-[#0B101B]/86 to-[#0B101B]/45" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0B101B] via-transparent to-[#0B101B]/78" />
+      </div>
+
       {/* Top Bar */}
-      <header className="max-w-5xl w-full mx-auto flex items-center justify-between py-2 gap-2">
+      <header className="relative z-10 max-w-6xl w-full mx-auto flex items-center justify-between py-2 gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-sm shadow-blue-500/20">
-            <Cloud className="w-5 h-5" />
+          <div className="w-8 h-8 rounded-lg bg-[#121928] border border-[#222C42] flex items-center justify-center text-[#EEF0F4]">
+            <DriveHubLogo className="w-5 h-5" />
           </div>
-          <div>
-            <span className="font-bold text-slate-900 text-base tracking-tight leading-tight block">
-              Multi-Cloud Manager
-            </span>
-            <span className="text-[10px] text-slate-500">
-              Mobile-First Unified Cloud Platform
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowOnboardingTour(true)}
-            className="text-[11px] font-medium text-slate-700 bg-white hover:bg-slate-50 px-2.5 py-1 rounded-full border border-slate-200 flex items-center gap-1.5 transition cursor-pointer shadow-2xs"
-          >
-            <Compass className="w-3.5 h-3.5 text-blue-600" />
-            <span>Platform Tour</span>
-          </button>
-
-          <span className="text-[11px] font-medium text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200 flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-            <span className="hidden sm:inline">Keystore & OAuth 2.0 PKCE</span>
-            <span className="sm:hidden">Secure</span>
+          <span className="font-display font-semibold text-[#EEF0F4] text-[15px] leading-none tracking-[-0.015em]">
+            DriveHub
           </span>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setShowOnboardingTour(true)}
+          className="h-8 text-[13px] font-medium text-[#9DA7BB] hover:text-[#EEF0F4] px-3 rounded-lg hover:bg-[#182236] flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+        >
+          <Compass className="w-4 h-4 stroke-[1.5]" />
+          <span>Overview</span>
+        </button>
       </header>
 
-      {/* Main Form Container */}
-      <main className="max-w-md w-full mx-auto my-auto py-6">
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xl shadow-slate-200/50 p-6 sm:p-8 space-y-6 animate-in fade-in duration-200">
-          {/* Welcome Title */}
-          <div className="text-center space-y-1">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-              {mode === 'signin'
-                ? 'Sign in to your account'
-                : mode === 'signup'
-                ? 'Create your account'
-                : 'Reset your password'}
+      {/* Main Split Staging */}
+      <main className="relative z-10 max-w-6xl w-full mx-auto my-auto py-8 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+        {/* Left Display Stage */}
+        <section className="hidden lg:flex lg:col-span-6 flex-col space-y-7 pr-6">
+          <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-[#121928] border border-[#222C42] text-[12px] font-medium text-[#CBD3E2]">
+            <GoogleDriveGlyph className="w-3.5 h-3.5" />
+            <span>Multi-Gmail Drive client</span>
+          </div>
+
+          <div className="space-y-4">
+            <h1 className="font-display text-[46px] font-semibold text-[#EEF0F4] tracking-[-0.03em] leading-[1.06]">
+              Every Gmail Drive, unified cleanly.
             </h1>
-            <p className="text-xs text-slate-500">
-              {mode === 'forgot'
-                ? 'Enter your registered email address to receive password reset instructions'
-                : 'Access Google Drive, OneDrive, Dropbox & Box in one unified interface'}
+            <p className="text-[15.5px] text-[#9DA7BB] leading-[1.65] max-w-md">
+              Browse, search, and transfer files across personal, studio, and team Google Drive accounts from one dedicated workspace.
             </p>
           </div>
+
+          <div className="grid grid-cols-3 gap-4 pt-4 border-t border-[#222C42] max-w-md">
+            <div>
+              <div className="font-mono text-[12px] font-medium text-[#EEF0F4] tabular-nums">
+                OAuth 2.0 + PKCE
+              </div>
+              <div className="text-[11px] text-[#7D879C] mt-0.5">
+                Scoped user consent
+              </div>
+            </div>
+            <div>
+              <div className="font-mono text-[12px] font-medium text-[#EEF0F4] tabular-nums">
+                Keystore enclave
+              </div>
+              <div className="text-[11px] text-[#7D879C] mt-0.5">
+                Isolated per account
+              </div>
+            </div>
+            <div>
+              <div className="font-mono text-[12px] font-medium text-[#EEF0F4] tabular-nums">
+                Drive API v3
+              </div>
+              <div className="text-[11px] text-[#7D879C] mt-0.5">
+                Direct transfer queue
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Auth Folio — Crisp Mineral Paper Light / Prussian Midnight Dark */}
+        <div className="lg:col-span-6 lg:ml-auto max-w-md w-full mx-auto bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] shadow-[0_24px_64px_rgba(6,10,20,0.55)] p-6 sm:p-8 space-y-5">
+          <div className="space-y-1">
+            <h2 className="font-display text-[22px] font-semibold text-[#16181D] dark:text-[#EEF0F4] tracking-[-0.02em]">
+              {mode === 'signin'
+                ? 'Sign in to DriveHub'
+                : mode === 'signup'
+                ? 'Create workspace account'
+                : 'Reset password'}
+            </h2>
+            <p className="text-[13px] text-[#5A606D] dark:text-[#9DA7BB]">
+              {mode === 'forgot'
+                ? 'Enter your email address to receive reset instructions'
+                : 'Access all your linked Gmail Drive accounts in one place'}
+            </p>
+          </div>
+
+          {!isFirebaseConfigured && (
+            <div
+              role="status"
+              className="p-3 rounded-lg bg-[#EFF4FF] dark:bg-[#182236] border border-[#BFDBFE] dark:border-[#2D3B56] text-[#1E3A8A] dark:text-[#CBD3E2] text-[12px] flex items-start gap-2.5 leading-relaxed"
+            >
+              <ShieldCheck className="w-4 h-4 stroke-[1.75] text-[#1E4DD8] dark:text-[#5B8DEF] shrink-0 mt-0.5" />
+              <span>
+                Dedicated DriveHub Firebase credentials are not configured in this build yet. Local vault sign-in works now; connect your isolated Firebase config in <code className="font-mono text-[11px]">.env.local</code> for cloud authentication.
+              </span>
+            </div>
+          )}
 
           {(error || sessionError) && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs leading-relaxed"
+              className="p-3 rounded-lg bg-[#FEF2F2] dark:bg-[#2A1416] border border-[#FECACA] dark:border-[#5F2226] text-[#B91C1C] dark:text-[#FCA5A5] text-[12px] leading-relaxed"
             >
               {error || sessionError}
             </div>
@@ -226,9 +295,9 @@ export const LoginPage: React.FC = () => {
           {resetSuccessMessage && (
             <div
               role="status"
-              className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-start gap-2 leading-relaxed"
+              className="p-3 rounded-lg bg-[#ECFDF5] dark:bg-[#122619] border border-[#A7F3D0] dark:border-[#1F442C] text-[#0E7C7B] dark:text-[#5EEAD4] text-[12px] flex items-start gap-2 leading-relaxed"
             >
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 stroke-[1.75] text-[#0E7C7B] dark:text-[#2DD4BF] shrink-0 mt-0.5" />
               <span>{resetSuccessMessage}</span>
             </div>
           )}
@@ -236,18 +305,21 @@ export const LoginPage: React.FC = () => {
           {mode === 'forgot' ? (
             <form onSubmit={handlePasswordResetSubmit} className="space-y-4">
               <div>
-                <label className="text-xs font-semibold text-slate-700 block mb-1">
-                  Account Email Address
+                <label htmlFor="forgot-email" className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] block mb-1.5">
+                  Email address
                 </label>
                 <div className="relative flex items-center">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+                  <Mail className="w-4 h-4 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C] absolute left-3 pointer-events-none" />
                   <input
+                    id="forgot-email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@company.com"
-                    className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 focus:bg-white transition"
+                    className="w-full pl-9 pr-3 py-2.5 text-[13px] bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg outline-none focus:border-[#1E4DD8] dark:focus:border-[#5B8DEF] text-[#16181D] dark:text-[#EEF0F4] placeholder:text-[#8E95A2] dark:placeholder:text-[#5E687D] transition-colors"
                   />
                 </div>
               </div>
@@ -255,22 +327,22 @@ export const LoginPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition duration-150 disabled:opacity-50 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-white dark:text-[#0B101B] font-medium text-[13px] transition-colors duration-150 disabled:opacity-50 cursor-pointer"
               >
                 {isLoading ? (
                   <>
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>Sending Reset Link...</span>
+                    <span className="w-4 h-4 border-2 border-white/30 border-t-white dark:border-[#0B101B]/30 dark:border-t-[#0B101B] rounded-full animate-spin" />
+                    <span>Sending...</span>
                   </>
                 ) : (
                   <>
-                    <span>Send Reset Instructions</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>Send reset link</span>
+                    <ArrowRight className="w-4 h-4 stroke-[1.75]" />
                   </>
                 )}
               </button>
 
-              <div className="pt-2 border-t border-slate-100 text-center">
+              <div className="pt-3 border-t border-[#ECEEF4] dark:border-[#222C42] text-center">
                 <button
                   type="button"
                   onClick={() => {
@@ -278,10 +350,10 @@ export const LoginPage: React.FC = () => {
                     setError(null);
                     setResetSuccessMessage(null);
                   }}
-                  className="inline-flex items-center gap-1.5 text-xs text-blue-600 font-semibold hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-[12px] text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] font-medium cursor-pointer"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to Sign In</span>
+                  <ArrowLeft className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Back to sign in</span>
                 </button>
               </div>
             </form>
@@ -293,9 +365,8 @@ export const LoginPage: React.FC = () => {
                   type="button"
                   onClick={handleGoogleSubmit}
                   disabled={isLoading}
-                  className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 font-semibold text-xs sm:text-sm shadow-xs transition duration-150 disabled:opacity-50 cursor-pointer"
+                  className="w-full flex items-center justify-center gap-3 py-2.5 px-4 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#182236] hover:bg-[#F5F6FA] dark:hover:bg-[#1E2B44] text-[#16181D] dark:text-[#EEF0F4] font-medium text-[13px] transition-colors duration-150 disabled:opacity-50 cursor-pointer"
                 >
-                  {/* Official Google G Logo */}
                   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
                     <path
                       fill="#4285F4"
@@ -320,54 +391,60 @@ export const LoginPage: React.FC = () => {
 
               {/* Divider */}
               <div className="relative flex items-center justify-center">
-                <div className="border-t border-slate-200 w-full" />
-                <span className="bg-white px-3 text-[11px] text-slate-400 uppercase tracking-wider shrink-0">
+                <div className="border-t border-[#ECEEF4] dark:border-[#222C42] w-full" />
+                <span className="bg-[#FFFFFF] dark:bg-[#121928] px-3 text-[12px] text-[#8E95A2] dark:text-[#7D879C] shrink-0">
                   or continue with email
                 </span>
-                <div className="border-t border-slate-200 w-full" />
+                <div className="border-t border-[#ECEEF4] dark:border-[#222C42] w-full" />
               </div>
 
               {/* 2. Email & Password Form */}
               <form onSubmit={handleEmailSubmit} className="space-y-4">
                 {mode === 'signup' && (
                   <div>
-                    <label className="text-xs font-semibold text-slate-700 block mb-1">
-                      Full Name
+                    <label htmlFor="auth-name" className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] block mb-1.5">
+                      Full name
                     </label>
                     <div className="relative flex items-center">
-                      <User className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+                      <User className="w-4 h-4 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C] absolute left-3 pointer-events-none" />
                       <input
+                        id="auth-name"
+                        name="name"
                         type="text"
+                        autoComplete="name"
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="Enter your full name"
-                        className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 focus:bg-white transition"
+                        placeholder="Enter your name"
+                        className="w-full pl-9 pr-3 py-2.5 text-[13px] bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg outline-none focus:border-[#1E4DD8] dark:focus:border-[#5B8DEF] text-[#16181D] dark:text-[#EEF0F4] placeholder:text-[#8E95A2] dark:placeholder:text-[#5E687D] transition-colors"
                       />
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700 block mb-1">
-                    Email Address
+                  <label htmlFor="auth-email" className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] block mb-1.5">
+                    Email address
                   </label>
                   <div className="relative flex items-center">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+                    <Mail className="w-4 h-4 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C] absolute left-3 pointer-events-none" />
                     <input
+                      id="auth-email"
+                      name="email"
                       type="email"
+                      autoComplete="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="name@company.com"
-                      className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 focus:bg-white transition"
+                      className="w-full pl-9 pr-3 py-2.5 text-[13px] bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg outline-none focus:border-[#1E4DD8] dark:focus:border-[#5B8DEF] text-[#16181D] dark:text-[#EEF0F4] placeholder:text-[#8E95A2] dark:placeholder:text-[#5E687D] transition-colors"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-semibold text-slate-700">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="auth-password" className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB]">
                       Password
                     </label>
                     {mode === 'signin' && (
@@ -378,34 +455,37 @@ export const LoginPage: React.FC = () => {
                           setError(null);
                           setResetSuccessMessage(null);
                         }}
-                        className="text-[11px] text-blue-600 hover:underline cursor-pointer"
+                        className="text-[12px] font-medium text-[#1E4DD8] dark:text-[#5B8DEF] hover:underline cursor-pointer"
                       >
                         Forgot password?
                       </button>
                     )}
                   </div>
                   <div className="relative flex items-center">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+                    <Lock className="w-4 h-4 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C] absolute left-3 pointer-events-none" />
                     <input
+                      id="auth-password"
+                      name="password"
                       type={showPassword ? 'text' : 'password'}
+                      autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={
                         mode === 'signup'
-                          ? '8+ chars with uppercase, lowercase & number/symbol'
-                          : 'Enter your password'
+                          ? '8+ chars with upper, lower & digit'
+                          : 'Enter password'
                       }
-                      className="w-full pl-9 pr-9 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-blue-500 focus:bg-white transition"
+                      className="w-full pl-9 pr-9 py-2.5 text-[13px] bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg outline-none focus:border-[#1E4DD8] dark:focus:border-[#5B8DEF] text-[#16181D] dark:text-[#EEF0F4] placeholder:text-[#8E95A2] dark:placeholder:text-[#5E687D] transition-colors"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                      className="absolute right-3 text-[#8E95A2] dark:text-[#7D879C] hover:text-[#16181D] dark:hover:text-[#EEF0F4] p-0.5 cursor-pointer"
                       title={showPassword ? 'Hide password' : 'Show password'}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {showPassword ? <EyeOff className="w-4 h-4 stroke-[1.5]" /> : <Eye className="w-4 h-4 stroke-[1.5]" />}
                     </button>
                   </div>
                 </div>
@@ -413,24 +493,24 @@ export const LoginPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs sm:text-sm shadow-md shadow-blue-500/20 transition duration-150 disabled:opacity-50 cursor-pointer"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-white dark:text-[#0B101B] font-medium text-[13px] transition-colors duration-150 disabled:opacity-50 cursor-pointer"
                 >
                   {isLoading ? (
                     <>
-                      <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      <span>Processing...</span>
+                      <span className="w-4 h-4 border-2 border-white/30 border-t-white dark:border-[#0B101B]/30 dark:border-t-[#0B101B] rounded-full animate-spin" />
+                      <span>Signing in...</span>
                     </>
                   ) : (
                     <>
-                      <span>{mode === 'signin' ? 'Sign In with Email' : 'Create Account'}</span>
-                      <ArrowRight className="w-4 h-4" />
+                      <span>{mode === 'signin' ? 'Sign in with email' : 'Create account'}</span>
+                      <ArrowRight className="w-4 h-4 stroke-[1.75]" />
                     </>
                   )}
                 </button>
               </form>
 
               {/* Mode Switcher */}
-              <div className="pt-2 border-t border-slate-100 text-center text-xs text-slate-500">
+              <div className="pt-3 border-t border-[#ECEEF4] dark:border-[#222C42] text-center text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
                 {mode === 'signin' ? (
                   <p>
                     Don&apos;t have an account?{' '}
@@ -441,9 +521,9 @@ export const LoginPage: React.FC = () => {
                         setError(null);
                         setResetSuccessMessage(null);
                       }}
-                      className="text-blue-600 font-semibold hover:underline cursor-pointer"
+                      className="text-[#1E4DD8] dark:text-[#5B8DEF] font-medium hover:underline cursor-pointer"
                     >
-                      Sign up free
+                      Sign up
                     </button>
                   </p>
                 ) : (
@@ -456,7 +536,7 @@ export const LoginPage: React.FC = () => {
                         setError(null);
                         setResetSuccessMessage(null);
                       }}
-                      className="text-blue-600 font-semibold hover:underline cursor-pointer"
+                      className="text-[#1E4DD8] dark:text-[#5B8DEF] font-medium hover:underline cursor-pointer"
                     >
                       Sign in
                     </button>
@@ -469,26 +549,26 @@ export const LoginPage: React.FC = () => {
       </main>
 
       {/* Footer & Legal Agreements */}
-      <footer className="max-w-2xl w-full mx-auto text-center py-3 text-[11px] text-slate-500 space-y-1.5">
-        <div className="flex items-center justify-center gap-3 text-xs">
+      <footer className="relative z-10 max-w-3xl w-full mx-auto text-center py-3 text-[12px] text-[#7D879C] space-y-1.5">
+        <div className="flex items-center justify-center gap-4">
           <button
             type="button"
             onClick={() => setLegalModal('privacy')}
-            className="text-blue-600 hover:underline font-medium cursor-pointer"
+            className="text-[#9DA7BB] hover:text-[#EEF0F4] hover:underline font-medium cursor-pointer"
           >
-            Privacy Policy
+            Privacy policy
           </button>
-          <span className="text-slate-300">·</span>
+          <span className="h-3 w-px bg-[#222C42]" aria-hidden="true" />
           <button
             type="button"
             onClick={() => setLegalModal('terms')}
-            className="text-blue-600 hover:underline font-medium cursor-pointer"
+            className="text-[#9DA7BB] hover:text-[#EEF0F4] hover:underline font-medium cursor-pointer"
           >
-            Terms of Service
+            Terms of service
           </button>
         </div>
-        <p className="text-[10px] text-slate-400">
-          Unified Cloud File Manager does not create, aggregate, or modify cloud storage limits. Storage remains owned, metered, and enforced directly by each respective provider.
+        <p className="text-[12px] text-[#7D879C]">
+          DriveHub connects to existing Google Drive accounts directly. Each Gmail quota remains governed by Google.
         </p>
       </footer>
 
@@ -501,64 +581,64 @@ export const LoginPage: React.FC = () => {
       {legalModal && (
         <div
           onClick={() => setLegalModal(null)}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#0B101B]/75 backdrop-blur-xs flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4"
+            className="bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] rounded-xl max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 shadow-2xl border border-[#DCE0EC] dark:border-[#222C42] space-y-4"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-base">
+            <div className="flex items-center justify-between pb-3 border-b border-[#ECEEF4] dark:border-[#222C42]">
+              <h3 className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-base">
                 {legalModal === 'privacy'
-                  ? 'Privacy Policy & Data Protection'
-                  : 'Terms of Service & API Compliance'}
+                  ? 'Privacy policy & data protection'
+                  : 'Terms of service & API compliance'}
               </h3>
               <button
                 type="button"
                 onClick={() => setLegalModal(null)}
                 aria-label="Close legal modal"
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="p-1.5 rounded-lg text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#F5F6FA] dark:hover:bg-[#182236] cursor-pointer"
               >
                 ✕
               </button>
             </div>
 
-            <div className="text-xs text-slate-600 space-y-3 leading-relaxed">
+            <div className="text-[13px] text-[#5A606D] dark:text-[#9DA7BB] space-y-3 leading-relaxed">
               {legalModal === 'privacy' ? (
                 <>
                   <p>
-                    <strong>1. Data Processing Invariants:</strong> Unified Cloud File Manager processes OAuth 2.0 PKCE credentials and directory metadata strictly for client-side file management. No raw user file contents are inspected, sold, or used for advertising or AI model training.
+                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">1. Data processing:</strong> DriveHub processes Google OAuth 2.0 PKCE credentials and Drive directory metadata strictly for client-side file management. Raw file bytes are never mined, sold, or used for advertising or AI training.
                   </p>
                   <p>
-                    <strong>2. Google API Services User Data Policy (Limited Use):</strong> The application&apos;s use and transfer to any other app of information received from Google APIs adheres strictly to the Google API Services User Data Policy, including the Limited Use requirements.
+                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">2. Google API Services User Data Policy (Limited Use):</strong> Use and transfer of information received from Google APIs adheres strictly to the Google API Services User Data Policy, including Limited Use requirements.
                   </p>
                   <p>
-                    <strong>3. Multi-Account Cryptographic Isolation:</strong> All connected cloud accounts remain strictly isolated via composite keys (<code>provider:accountId:fileId</code>) and separate hardware-backed Android Keystore / WebCrypto session keys.
+                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">3. Multi-Gmail isolation:</strong> Connected Gmail Drive accounts remain partitioned via composite keys (<code className="font-mono text-[12px]">GOOGLE_DRIVE:accountId:fileId</code>) and separate Keystore / Firestore collections.
                   </p>
                   <p>
-                    <strong>4. Telemetry Redaction & GDPR/CCPA Rights:</strong> Diagnostic logs pass through a deterministic PII redactor that scrubs OAuth bearer tokens, emails, and file paths. Users can revoke OAuth tokens and purge all local and cloud-synced metadata at any time.
+                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">4. Telemetry redaction & sole admin boundary:</strong> Diagnostic logs strip bearer tokens, emails, and file paths via a PII redactor. Platform administration is restricted to verified maintainer <code className="font-mono text-[12px]">mohamedarman536@gmail.com</code>.
                   </p>
                 </>
               ) : (
                 <>
                   <p>
-                    <strong>1. Authorized Account Access:</strong> You certify that you are the authorized holder of any Google Drive, Microsoft OneDrive, Dropbox, or Box account you connect, and you remain bound by each provider&apos;s Terms of Service.
+                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">1. Authorized Gmail access:</strong> You certify that you are the authorized holder of every Google Drive / Gmail account you link, and remain bound by Google&apos;s Terms of Service.
                   </p>
                   <p>
-                    <strong>2. Independent Per-Account Storage Quotas:</strong> This application is a multi-account file browser and orchestration client. It does not sell storage capacity or alter provider quota boundaries; every connected account is governed independently by its upstream cloud provider.
+                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">2. Independent per-Gmail quotas:</strong> DriveHub is a multi-Gmail Drive browser. Storage limits remain metered independently by Google for each connected account.
                   </p>
                   <p>
-                    <strong>3. Rate-Limit Governance:</strong> All API operations are regulated by a client-side token-bucket Quota Governor that respects HTTP 429 and 5xx Retry-After headers.
+                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">3. Rate-limit governance:</strong> All Drive API v3 calls are throttled by a client-side Quota Governor that honors HTTP 429 and 5xx Retry-After directives.
                   </p>
                 </>
               )}
             </div>
 
-            <div className="pt-2 border-t border-slate-100 flex justify-end">
+            <div className="pt-3 border-t border-[#ECEEF4] dark:border-[#222C42] flex justify-end">
               <button
                 type="button"
                 onClick={() => setLegalModal(null)}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-white dark:text-[#0B101B] rounded-lg text-[13px] font-medium cursor-pointer"
               >
                 Close
               </button>

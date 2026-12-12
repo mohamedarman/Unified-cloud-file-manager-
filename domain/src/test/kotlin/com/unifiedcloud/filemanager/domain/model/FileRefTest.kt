@@ -174,35 +174,25 @@ class FolderHierarchyValidatorTest {
 
 class ProviderCapabilitiesTest {
     @Test
-    fun `only Google Drive supports canExport`() {
+    fun `Google Drive supports export, star, and write capabilities when granted`() {
         val driveCaps = ProviderCapabilities.forProvider(ProviderId.GOOGLE_DRIVE, hasWriteScope = true)
-        val oneDriveCaps = ProviderCapabilities.forProvider(ProviderId.ONE_DRIVE, hasWriteScope = true)
-        val dropboxCaps = ProviderCapabilities.forProvider(ProviderId.DROPBOX, hasWriteScope = true)
-        val boxCaps = ProviderCapabilities.forProvider(ProviderId.BOX, hasWriteScope = true)
 
         assertEquals(true, driveCaps.canExport)
-        assertEquals(false, oneDriveCaps.canExport)
-        assertEquals(false, dropboxCaps.canExport)
-        assertEquals(false, boxCaps.canExport)
-    }
-
-    @Test
-    fun `Dropbox does not claim canStar`() {
-        val dropboxCaps = ProviderCapabilities.forProvider(ProviderId.DROPBOX, hasWriteScope = true)
-        val driveCaps = ProviderCapabilities.forProvider(ProviderId.GOOGLE_DRIVE, hasWriteScope = true)
-
-        assertEquals(false, dropboxCaps.canStar)
         assertEquals(true, driveCaps.canStar)
+        assertEquals(true, driveCaps.canTrash)
+        assertTrue(driveCaps.canWrite)
     }
 
     @Test
     fun `read-only scope disables write capabilities`() {
-        val readOnlyCaps = ProviderCapabilities.forProvider(ProviderId.ONE_DRIVE, hasWriteScope = false)
+        val readOnlyCaps = ProviderCapabilities.forProvider(ProviderId.GOOGLE_DRIVE, hasWriteScope = false)
 
         assertFalse(readOnlyCaps.canWrite)
         assertEquals(false, readOnlyCaps.canCreateFolders)
         assertEquals(false, readOnlyCaps.canRename)
         assertEquals(false, readOnlyCaps.canTrash)
+        assertEquals(false, readOnlyCaps.canStar)
         assertEquals(true, readOnlyCaps.canReadFiles)
+        assertEquals(true, readOnlyCaps.canExport)
     }
 }

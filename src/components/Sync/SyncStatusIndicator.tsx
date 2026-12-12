@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useFileManager } from '../../context/FileManagerContext';
 import { PROVIDERS } from '../../types';
+import { toast } from 'sonner';
 
 export const SyncStatusIndicator: React.FC = () => {
   const {
@@ -70,37 +71,34 @@ export const SyncStatusIndicator: React.FC = () => {
         onClick={() => setIsOpen(!isOpen)}
         className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs font-medium transition cursor-pointer ${
           hasError
-            ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-900/60'
+            ? 'bg-[#FEF2F2] dark:bg-[#2A1416] text-[#B91C1C] dark:text-[#FCA5A5] border-[#FECACA] dark:border-[#5F2226]'
             : hasWarning
-            ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-900/60'
+            ? 'bg-[#FFFBEB] dark:bg-[#261D12] text-[#B7791F] dark:text-[#FBBF24] border-[#FDE68A] dark:border-[#4D3816]'
             : isSyncing
-            ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-900/60'
-            : 'bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-800 shadow-2xs'
+            ? 'bg-[#EFF4FF] dark:bg-[#182236] text-[#1E4DD8] dark:text-[#5B8DEF] border-[#BFDBFE] dark:border-[#2D3B56]'
+            : 'bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#F5F6FA] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] border-[#DCE0EC] dark:border-[#222C42]'
         }`}
-        title="Multi-Cloud Background Synchronization Status"
+        title="Drive background sync status"
       >
-        {/* Pulse micro-indicator */}
+        {/* Status dot */}
         <span className="relative flex h-2 w-2">
-          {isSyncing && (
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-          )}
           <span
             className={`relative inline-flex rounded-full h-2 w-2 ${
               hasError
-                ? 'bg-rose-500'
+                ? 'bg-[#B91C1C]'
                 : hasWarning
-                ? 'bg-amber-500'
+                ? 'bg-[#B7791F]'
                 : isSyncing
-                ? 'bg-blue-500'
-                : 'bg-emerald-500'
+                ? 'bg-[#1E4DD8]'
+                : 'bg-[#0E7C7B]'
             }`}
           />
         </span>
 
         {/* Status text */}
-        <span className="hidden sm:inline font-semibold">
+        <span className="hidden sm:inline font-medium text-[12px]">
           {hasError
-            ? 'Sync Issue'
+            ? 'Sync issue'
             : hasWarning
             ? 'Degraded'
             : isSyncing
@@ -109,12 +107,12 @@ export const SyncStatusIndicator: React.FC = () => {
         </span>
 
         {/* Clean unboxed relative time */}
-        <span className="text-[11px] text-slate-400 dark:text-slate-500 hidden md:inline font-mono tabular-nums">
+        <span className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] hidden md:inline font-mono tabular-nums">
           {latestSyncTime ? getRelativeTime(latestSyncTime) : 'Ready'}
         </span>
 
         <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+          className={`w-3.5 h-3.5 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB] transition-transform duration-200 ${
             isOpen ? 'rotate-180' : ''
           }`}
         />
@@ -122,15 +120,15 @@ export const SyncStatusIndicator: React.FC = () => {
 
       {/* Expanded Sync Details Popover Drawer */}
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] shadow-[0_18px_40px_rgba(11,16,27,0.18)] dark:shadow-[0_18px_40px_rgba(6,10,20,0.55)] z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           {/* Popover Header */}
-          <div className="p-3.5 bg-slate-50/80 dark:bg-slate-850/80 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div className="p-3.5 bg-[#F5F6FA] dark:bg-[#0B101B] border-b border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-between">
             <div>
-              <h4 className="font-semibold text-slate-900 dark:text-white text-xs flex items-center gap-1.5">
-                <Cloud className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <span>Cloud Synchronization</span>
+              <h4 className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-[13px] flex items-center gap-2">
+                <Cloud className="w-4 h-4 stroke-[1.5] text-[#1E4DD8] dark:text-[#5B8DEF]" />
+                <span>Drive sync status</span>
               </h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-0.5">
                 Delta change-tokens verified in background
               </p>
             </div>
@@ -138,17 +136,17 @@ export const SyncStatusIndicator: React.FC = () => {
             <button
               onClick={handleSyncAll}
               disabled={isSyncing}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 dark:disabled:bg-blue-900 text-white text-[11px] font-semibold shadow-xs transition cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] disabled:opacity-50 text-[#FFFFFF] dark:text-[#0B101B] text-[12px] font-medium transition-colors cursor-pointer"
             >
               <RefreshCw
-                className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`}
+                className={`w-3.5 h-3.5 stroke-[1.5] ${isSyncing ? 'animate-spin' : ''}`}
               />
-              <span>Sync All</span>
+              <span>Sync all</span>
             </button>
           </div>
 
           {/* Sync Providers List */}
-          <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80 p-2 space-y-1">
+          <div className="max-h-80 overflow-y-auto p-2 space-y-1.5">
             {accounts.map((acc) => {
               const provider = PROVIDERS[acc.provider];
               const sync = syncStatuses[acc.localId] || {
@@ -168,28 +166,26 @@ export const SyncStatusIndicator: React.FC = () => {
               return (
                 <div
                   key={acc.localId}
-                  className={`p-3 rounded-xl border transition-all ${
+                  className={`p-3 rounded-lg border transition-colors duration-150 ${
                     isItemError
-                      ? 'bg-rose-50/60 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60'
+                      ? 'bg-[#FEF2F2] dark:bg-[#2A1416] border-[#FECACA] dark:border-[#5F2226]'
                       : isItemWarning
-                      ? 'bg-amber-50/60 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60'
-                      : isItemSyncing
-                      ? 'bg-blue-50/40 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900/60'
-                      : 'bg-white dark:bg-slate-850/60 border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700'
+                      ? 'bg-[#FFFBEB] dark:bg-[#261D12] border-[#FDE68A] dark:border-[#4D3816]'
+                      : 'bg-[#F5F6FA] dark:bg-[#0B101B] border-[#DCE0EC] dark:border-[#222C42]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     {/* Provider Brand & Account */}
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className="w-7 h-7 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0 shadow-xs"
+                        className="w-7 h-7 rounded-md flex items-center justify-center text-white text-[12px] font-medium shrink-0"
                         style={{ backgroundColor: acc.color }}
                       >
                         {provider.shortName.charAt(0)}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="font-semibold text-slate-800 dark:text-slate-200 text-xs truncate">
+                          <p className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-[13px] truncate">
                             {acc.displayName}
                           </p>
                           <span
@@ -198,7 +194,7 @@ export const SyncStatusIndicator: React.FC = () => {
                             title={provider.name}
                           />
                         </div>
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
+                        <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] truncate">
                           {acc.displayEmail}
                         </p>
                       </div>
@@ -208,48 +204,47 @@ export const SyncStatusIndicator: React.FC = () => {
                     <button
                       onClick={() => syncAccount(acc.localId)}
                       disabled={isItemSyncing}
-                      className="p-1.5 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition disabled:opacity-50 shrink-0 cursor-pointer"
-                      title="Sync this cloud account now"
+                      className="p-1.5 text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] rounded-md transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
+                      title="Sync account now"
                     >
                       <RefreshCw
-                        className={`w-3.5 h-3.5 ${
-                          isItemSyncing ? 'animate-spin text-blue-600 dark:text-blue-400' : ''
+                        className={`w-3.5 h-3.5 stroke-[1.5] ${
+                          isItemSyncing ? 'animate-spin text-[#1E4DD8] dark:text-[#5B8DEF]' : ''
                         }`}
                       />
                     </button>
                   </div>
 
-                  {/* Clean unboxed metadata with dot separators */}
-                  <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
-                    <div className="flex items-center gap-1 font-medium">
+                  {/* Clean metadata */}
+                  <div className="mt-2.5 pt-2 border-t border-[#ECEEF4] dark:border-[#222C42] flex items-center justify-between text-[12px]">
+                    <div className="flex items-center gap-1.5 font-medium">
                       {isItemError ? (
-                        <span className="text-rose-600 dark:text-rose-400 flex items-center gap-1">
-                          <XCircle className="w-3.5 h-3.5" />
-                          <span>Connection Error</span>
+                        <span className="text-[#B91C1C] dark:text-[#F87171] flex items-center gap-1">
+                          <XCircle className="w-3.5 h-3.5 stroke-[1.5]" />
+                          <span>Connection error</span>
                         </span>
                       ) : isItemWarning ? (
-                        <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                          <AlertTriangle className="w-3.5 h-3.5" />
-                          <span>Degraded / Throttled</span>
+                        <span className="text-[#B7791F] dark:text-[#FBBF24] flex items-center gap-1">
+                          <AlertTriangle className="w-3.5 h-3.5 stroke-[1.5]" />
+                          <span>Degraded</span>
                         </span>
                       ) : isItemSyncing ? (
-                        <span className="text-blue-600 dark:text-blue-400 flex items-center gap-1">
-                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                          <span>Checking delta changes...</span>
+                        <span className="text-[#1E4DD8] dark:text-[#5B8DEF] flex items-center gap-1">
+                          <RefreshCw className="w-3.5 h-3.5 stroke-[1.5] animate-spin" />
+                          <span>Checking changes...</span>
                         </span>
                       ) : (
-                        <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span className="text-[#0E7C7B] dark:text-[#2DD4BF] flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5 stroke-[1.5]" />
                           <span>Healthy</span>
                         </span>
                       )}
                     </div>
 
-                    {/* Clean unboxed telemetry */}
-                    <div className="flex items-center gap-1.5 text-slate-400 dark:text-slate-500 font-mono text-[10px] tabular-nums">
+                    {/* Latency & relative sync */}
+                    <div className="flex items-center gap-2 text-[#5A606D] dark:text-[#9DA7BB] font-mono text-[12px] tabular-nums">
                       <span>{sync.latencyMs > 0 ? `${sync.latencyMs}ms` : '—'}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="text-slate-600 dark:text-slate-300">
+                      <span className="text-[#16181D] dark:text-[#EEF0F4]">
                         {getRelativeTime(sync.lastSyncedAt)}
                       </span>
                     </div>
@@ -257,30 +252,35 @@ export const SyncStatusIndicator: React.FC = () => {
 
                   {/* Error Diagnostic Message */}
                   {isItemError && (
-                    <div className="mt-2 p-2.5 bg-rose-100/70 dark:bg-rose-950/50 rounded-xl border border-rose-200 dark:border-rose-900 text-xs text-rose-900 dark:text-rose-200 space-y-1.5">
-                      <p className="font-semibold text-rose-950 dark:text-rose-100 flex items-center gap-1.5">
-                        <ShieldAlert className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                        <span>Remote connection issue</span>
+                    <div className="mt-2 p-2.5 bg-[#FEF2F2] dark:bg-[#2A1416] rounded-lg border border-[#FECACA] dark:border-[#5F2226] text-[12px] text-[#B91C1C] dark:text-[#FCA5A5] space-y-1.5">
+                      <p className="font-medium flex items-center gap-1.5">
+                        <ShieldAlert className="w-3.5 h-3.5 stroke-[1.5]" />
+                        <span>Connection issue</span>
                       </p>
-                      <p className="text-[11px] text-rose-800 dark:text-rose-300">
+                      <p>
                         {sync.errorMessage ||
-                          'OAuth token expired or cloud endpoint unreachable.'}
+                          'OAuth token expired or endpoint unreachable.'}
                       </p>
                       <button
-                        onClick={() => {
-                          reconnectAccount(acc.localId);
+                        onClick={async () => {
+                          try {
+                            await reconnectAccount(acc.localId);
+                            toast.success(`Reconnected ${acc.displayEmail}`);
+                          } catch (err: unknown) {
+                            toast.error(err instanceof Error ? err.message : 'Reconnect failed.');
+                          }
                         }}
-                        className="px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-[10px] font-semibold transition"
+                        className="px-2.5 py-1 bg-[#B91C1C] hover:bg-[#991B1B] text-white rounded-md text-[12px] font-medium transition-colors cursor-pointer"
                       >
-                        Reconnect & Refresh Token
+                        Reconnect token
                       </button>
                     </div>
                   )}
 
                   {/* Warning Message */}
                   {isItemWarning && (
-                    <div className="mt-2 p-2 bg-amber-100/70 dark:bg-amber-950/50 rounded-xl border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 space-y-1">
-                      <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                    <div className="mt-2 p-2 bg-[#FFFBEB] dark:bg-[#261D12] rounded-lg border border-[#FDE68A] dark:border-[#4D3816] text-[12px] text-[#B7791F] dark:text-[#FBBF24] space-y-1">
+                      <p>
                         {sync.errorMessage ||
                           'Rate limit ceiling approached. Backing off automatically.'}
                       </p>
@@ -288,9 +288,9 @@ export const SyncStatusIndicator: React.FC = () => {
                         onClick={() => {
                           void syncAccount(acc.localId);
                         }}
-                        className="text-[10px] text-amber-900 dark:text-amber-200 font-semibold underline"
+                        className="text-[12px] font-medium underline cursor-pointer"
                       >
-                        Retry sync now
+                        Retry sync
                       </button>
                     </div>
                   )}
@@ -300,9 +300,9 @@ export const SyncStatusIndicator: React.FC = () => {
           </div>
 
           {/* Footer Cadence Note */}
-          <div className="p-3 bg-slate-50 dark:bg-slate-850 border-t border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-xs flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-[11px]">
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
+          <div className="p-3 bg-[#F5F6FA] dark:bg-[#0B101B] border-t border-[#DCE0EC] dark:border-[#222C42] text-[#5A606D] dark:text-[#9DA7BB] text-[12px] flex items-center justify-between">
+            <span className="flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 stroke-[1.5]" />
               <span>Cadence: every 5 min</span>
             </span>
           </div>

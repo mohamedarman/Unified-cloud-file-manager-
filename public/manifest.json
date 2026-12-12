@@ -1,13 +1,13 @@
 {
   "id": "./",
-  "name": "Unified Cloud File Manager",
-  "short_name": "MultiCloud",
-  "description": "A mobile-first unified interface for managing authorized files across multiple Google Accounts, OneDrive, Dropbox, and Box without providing or bypassing additional storage.",
+  "name": "DriveHub — Multi-Gmail Google Drive Manager",
+  "short_name": "DriveHub",
+  "description": "A unified workspace for connecting and managing multiple Gmail Google Drive accounts with strict per-account token isolation, gallery view, cross-account search, and offline operation queue.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f8fafc",
+  "background_color": "#f6f7f9",
   "theme_color": "#1a73e8",
   "categories": ["productivity", "utilities"],
   "icons": [

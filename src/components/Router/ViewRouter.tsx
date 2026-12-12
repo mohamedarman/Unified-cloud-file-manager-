@@ -1,20 +1,49 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { NavigationTab } from '../../context/FileManagerContext';
 import { ErrorBoundary } from '../common/ErrorBoundary';
+import { ViewSuspenseFallback } from '../common/ViewSuspenseFallback';
 import { CloudFile } from '../../types';
-import { MultiCloudDashboardView } from '../Dashboard/MultiCloudDashboardView';
 import { FileBrowser } from '../FileBrowser/FileBrowser';
-import { GalleryView } from '../Gallery/GalleryView';
-import { CrossAccountSearchView } from '../Search/CrossAccountSearchView';
-import { AccountsCenterView } from '../Accounts/AccountsCenterView';
-import { OfflineFilesView } from '../Offline/OfflineFilesView';
-import { QuotaGovernorView } from '../Quota/QuotaGovernorView';
-import { PendingOperationsView } from '../Operations/PendingOperationsView';
-import { SecurityAuditView } from '../Security/SecurityAuditView';
-import { SettingsView } from '../Settings/SettingsView';
-import { LegalComplianceView } from '../Legal/LegalComplianceView';
-import { HelpSupportView } from '../Help/HelpSupportView';
-import { NotFoundView } from '../common/NotFoundView';
+
+const MultiCloudDashboardView = lazy(() =>
+  import('../Dashboard/MultiCloudDashboardView').then((m) => ({ default: m.MultiCloudDashboardView }))
+);
+const GalleryView = lazy(() =>
+  import('../Gallery/GalleryView').then((m) => ({ default: m.GalleryView }))
+);
+const CrossAccountSearchView = lazy(() =>
+  import('../Search/CrossAccountSearchView').then((m) => ({ default: m.CrossAccountSearchView }))
+);
+const AccountsCenterView = lazy(() =>
+  import('../Accounts/AccountsCenterView').then((m) => ({ default: m.AccountsCenterView }))
+);
+const OfflineFilesView = lazy(() =>
+  import('../Offline/OfflineFilesView').then((m) => ({ default: m.OfflineFilesView }))
+);
+const QuotaGovernorView = lazy(() =>
+  import('../Quota/QuotaGovernorView').then((m) => ({ default: m.QuotaGovernorView }))
+);
+const PendingOperationsView = lazy(() =>
+  import('../Operations/PendingOperationsView').then((m) => ({ default: m.PendingOperationsView }))
+);
+const SecurityAuditView = lazy(() =>
+  import('../Security/SecurityAuditView').then((m) => ({ default: m.SecurityAuditView }))
+);
+const AdminConsoleView = lazy(() =>
+  import('../Admin/AdminConsoleView').then((m) => ({ default: m.AdminConsoleView }))
+);
+const SettingsView = lazy(() =>
+  import('../Settings/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const LegalComplianceView = lazy(() =>
+  import('../Legal/LegalComplianceView').then((m) => ({ default: m.LegalComplianceView }))
+);
+const HelpSupportView = lazy(() =>
+  import('../Help/HelpSupportView').then((m) => ({ default: m.HelpSupportView }))
+);
+const NotFoundView = lazy(() =>
+  import('../common/NotFoundView').then((m) => ({ default: m.NotFoundView }))
+);
 
 interface ViewRouterProps {
   currentTab: NavigationTab;
@@ -66,6 +95,8 @@ export const ViewRouter: React.FC<ViewRouterProps> = ({
       case 'security':
       case 'security_policies':
         return <SecurityAuditView />;
+      case 'admin':
+        return <AdminConsoleView />;
       case 'dashboard':
         return (
           <MultiCloudDashboardView
@@ -88,7 +119,7 @@ export const ViewRouter: React.FC<ViewRouterProps> = ({
 
   return (
     <ErrorBoundary fallbackTitle={`Error rendering ${currentTab} view`}>
-      {renderScreen()}
+      <Suspense fallback={<ViewSuspenseFallback />}>{renderScreen()}</Suspense>
     </ErrorBoundary>
   );
 };

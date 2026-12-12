@@ -119,7 +119,7 @@ describe('Phase 1 & Phase 3 File Manager Domain Logic', () => {
     expect(clonedDocB?.name).toBe('Notes.md');
   });
 
-  it('prevents connecting the same provider + email account twice', () => {
+  it('prevents connecting the same Gmail Google Drive account twice while allowing multiple distinct Gmail accounts', () => {
     const existing: AccountRef[] = [
       {
         localId: 1,
@@ -136,10 +136,10 @@ describe('Phase 1 & Phase 3 File Manager Domain Logic', () => {
     ];
 
     expect(isDuplicateProviderAccount(existing, 'GOOGLE_DRIVE', 'user@example.com')).toBe(true);
-    expect(isDuplicateProviderAccount(existing, 'DROPBOX', 'user@example.com')).toBe(false);
+    expect(isDuplicateProviderAccount(existing, 'GOOGLE_DRIVE', 'second@gmail.com')).toBe(false);
   });
 
-  it('builds accurate provider-specific capabilities based on provider abilities and scopes', () => {
+  it('builds accurate Google Drive capabilities based on granted scopes', () => {
     const gdriveRw = cloudProviderService.getCapabilities('GOOGLE_DRIVE', ['https://www.googleapis.com/auth/drive.file']);
     expect(gdriveRw.canExport).toBe(true);
     expect(gdriveRw.canStar).toBe(true);
@@ -150,21 +150,7 @@ describe('Phase 1 & Phase 3 File Manager Domain Logic', () => {
     expect(gdriveRo.canWriteFiles).toBe(false);
     expect(gdriveRo.canTrash).toBe(false);
     expect(gdriveRo.canStar).toBe(false);
-
-    const onedriveCaps = cloudProviderService.getCapabilities('ONE_DRIVE', ['Files.ReadWrite']);
-    expect(onedriveCaps.canTrash).toBe(true);
-    expect(onedriveCaps.canStar).toBe(false);
-    expect(onedriveCaps.canExport).toBe(false);
-
-    const dropboxCaps = cloudProviderService.getCapabilities('DROPBOX', ['files.content.write']);
-    expect(dropboxCaps.canTrash).toBe(false);
-    expect(dropboxCaps.canStar).toBe(false);
-    expect(dropboxCaps.canExport).toBe(false);
-
-    const boxCaps = cloudProviderService.getCapabilities('BOX', ['root_readwrite']);
-    expect(boxCaps.canTrash).toBe(true);
-    expect(boxCaps.canStar).toBe(false);
-    expect(boxCaps.canExport).toBe(false);
+    expect(gdriveRo.canExport).toBe(true);
   });
 
   it('queues multi-file requests in QuotaGovernor instead of failing immediately', async () => {

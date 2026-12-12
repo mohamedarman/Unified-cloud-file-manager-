@@ -1,8 +1,10 @@
 package com.unifiedcloud.filemanager
 
+import android.Manifest
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -11,6 +13,7 @@ import android.util.Base64
 import android.util.Log
 import android.webkit.JavascriptInterface
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -28,10 +31,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import java.io.File
@@ -43,9 +49,9 @@ import java.util.concurrent.atomic.AtomicReference
  * Typed JavaScript bridge (`window.UnifiedCloudBridge`) restricted to the app's
  * `https://appassets.androidplatform.net` asset origin.
  *
- * Provides Android Keystore + Room encrypted token persistence, Chrome Custom Tabs
- * OAuth 2.0 + PKCE flow, WorkManager background sync queue backed by Room, MediaStore
- * downloads, and offline byte pinning cache with byte accounting.
+ * Provides Android Keystore + Room encrypted token persistence for Google Drive accounts,
+ * Chrome Custom Tabs OAuth 2.0 + PKCE flow, WorkManager background sync backed by Room,
+ * MediaStore downloads, and offline byte pinning cache with byte accounting.
  */
 @Suppress("TooManyFunctions")
 class NativeCloudBridge(
@@ -60,6 +66,14 @@ class NativeCloudBridge(
     private val offlineDir: File
         get() = File(context.filesDir, OFFLINE_CACHE_DIR_NAME).apply { mkdirs() }
 
+    private fun JsonElement?.stringOrNull(): String? = (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+
+    private fun JsonElement?.longValueOrNull(): Long? =
+        (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.longOrNull
+
+    private fun JsonElement?.boolValueOrNull(): Boolean? =
+        (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.booleanOrNull
+
     fun recordOAuthRedirect(uri: Uri) {
         pendingOAuthRedirectUri.set(uri.toString())
     }
@@ -72,9 +86,7 @@ class NativeCloudBridge(
             put("versionName", BuildConfig.VERSION_NAME)
             put("oauthRedirectUri", OAUTH_REDIRECT_URI)
             put("googleClientIdConfigured", BuildConfig.GOOGLE_OAUTH_CLIENT_ID.isNotBlank())
-            put("oneDriveClientIdConfigured", BuildConfig.ONEDRIVE_CLIENT_ID.isNotBlank())
-            put("dropboxClientIdConfigured", BuildConfig.DROPBOX_CLIENT_ID.isNotBlank())
-            put("boxClientIdConfigured", BuildConfig.BOX_CLIENT_ID.isNotBlank())
+            put("googleClientId", BuildConfig.GOOGLE_OAUTH_CLIENT_ID)
             put("keystoreAvailable", true)
         }.toString()
 
@@ -136,7 +148,7 @@ class NativeCloudBridge(
         persistAccountToken(
             StoreTokenRequest(
                 accountId = accountId,
-                provider = "GOOGLE_DRIVE",
+                provider = GOOGLE_DRIVE_PROVIDER,
                 providerAccountId = "acct_$accountId",
                 displayEmail = null,
                 accessToken = accessToken,
@@ -151,15 +163,16 @@ class NativeCloudBridge(
         val obj =
             runCatching { json.parseToJsonElement(payloadJson).jsonObject }.getOrNull()
                 ?: return false
-        val accountId = obj["accountId"]?.jsonPrimitive?.longOrNull ?: return false
-        val accessToken = obj["accessToken"]?.jsonPrimitive?.content.orEmpty()
-        val provider = obj["provider"]?.jsonPrimitive?.content.orEmpty().ifBlank { "GOOGLE_DRIVE" }
+        val accountId = obj["accountId"].longValueOrNull() ?: return false
+        val accessToken = obj["accessToken"].stringOrNull().orEmpty()
+        val provider = obj["provider"].stringOrNull().orEmpty().ifBlank { GOOGLE_DRIVE_PROVIDER }
+        if (provider != GOOGLE_DRIVE_PROVIDER) return false
         val providerAccountId =
-            obj["providerAccountId"]?.jsonPrimitive?.content.orEmpty().ifBlank { "acct_$accountId" }
-        val displayEmail = obj["displayEmail"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-        val refreshToken = obj["refreshToken"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }
-        val expiresAtMillis = obj["expiresAtMillis"]?.jsonPrimitive?.longOrNull ?: 0L
-        val scopesCsv = obj["scopesCsv"]?.jsonPrimitive?.content.orEmpty()
+            obj["providerAccountId"].stringOrNull().orEmpty().ifBlank { "acct_$accountId" }
+        val displayEmail = obj["displayEmail"].stringOrNull()?.takeIf { it.isNotBlank() }
+        val refreshToken = obj["refreshToken"].stringOrNull()?.takeIf { it.isNotBlank() }
+        val expiresAtMillis = obj["expiresAtMillis"].longValueOrNull() ?: 0L
+        val scopesCsv = obj["scopesCsv"].stringOrNull().orEmpty()
         return persistAccountToken(
             StoreTokenRequest(
                 accountId = accountId,
@@ -235,6 +248,76 @@ class NativeCloudBridge(
         }.toString()
     }
 
+    /**
+     * Restores (and refreshes if near expiry) a stored OAuth token for the WebView
+     * hosted on the trusted local `appassets.androidplatform.net` origin.
+     */
+    @JavascriptInterface
+    fun restoreAccountSessionJson(accountId: Long): String {
+        if (accountId <= 0L) {
+            return buildJsonObject { put("hasToken", false) }.toString()
+        }
+        val cached =
+            loadEncryptedTokenRow(accountId)
+                ?: return buildJsonObject { put("hasToken", false) }.toString()
+        val decrypted =
+            runCatching { tokenVault.decrypt(cached) }.getOrNull()
+                ?: return buildJsonObject { put("hasToken", false) }.toString()
+
+        val activePayload = refreshPayloadIfNeeded(accountId, decrypted)
+        return buildJsonObject {
+            put("hasToken", true)
+            put("accessToken", activePayload.accessToken)
+            put("refreshToken", activePayload.refreshToken.orEmpty())
+            put("expiresAtMillis", activePayload.expiresAtEpochMillis ?: 0L)
+        }.toString()
+    }
+
+    private fun loadEncryptedTokenRow(accountId: Long) =
+        encryptedTokens[accountId] ?: runBlocking(Dispatchers.IO) {
+            runCatching { database.accountDao().findCurrentToken(accountId) }.getOrNull()
+        }
+
+    private fun refreshPayloadIfNeeded(
+        accountId: Long,
+        decrypted: DecryptedTokenPayload,
+    ): DecryptedTokenPayload {
+        val now = System.currentTimeMillis()
+        val expiresAt = decrypted.expiresAtEpochMillis ?: 0L
+        val needsRefresh = expiresAt in 1..(now + TOKEN_REFRESH_LEAD_MILLIS)
+        val storedRefresh = decrypted.refreshToken?.takeIf { it.isNotBlank() }
+        if (!needsRefresh || storedRefresh == null) return decrypted
+
+        val refreshedRaw = oauthClient.refreshToken(GOOGLE_DRIVE_PROVIDER, storedRefresh)
+        val refreshedObj = runCatching { json.parseToJsonElement(refreshedRaw).jsonObject }.getOrNull()
+        if (refreshedObj == null || refreshedObj["ok"].boolValueOrNull() != true) return decrypted
+
+        val newAccess = refreshedObj["accessToken"].stringOrNull().orEmpty()
+        if (newAccess.isBlank()) return decrypted
+
+        val newRefresh = refreshedObj["refreshToken"].stringOrNull()?.takeIf { it.isNotBlank() } ?: storedRefresh
+        val expiresSec = refreshedObj["expiresInSeconds"].longValueOrNull() ?: DEFAULT_EXPIRES_SEC
+        val updated =
+            decrypted.copy(
+                accessToken = newAccess,
+                refreshToken = newRefresh,
+                expiresAtEpochMillis = now + expiresSec * MILLIS_PER_SECOND,
+            )
+        persistAccountToken(
+            StoreTokenRequest(
+                accountId = accountId,
+                provider = GOOGLE_DRIVE_PROVIDER,
+                providerAccountId = "acct_$accountId",
+                displayEmail = null,
+                accessToken = updated.accessToken,
+                refreshToken = updated.refreshToken,
+                expiresAtMillis = updated.expiresAtEpochMillis ?: 0L,
+                scopesCsv = updated.grantedScopes.joinToString(","),
+            ),
+        )
+        return updated
+    }
+
     @JavascriptInterface
     fun revokeAndPurgeAccount(accountId: Long): Boolean {
         if (accountId <= 0L) return false
@@ -266,10 +349,12 @@ class NativeCloudBridge(
         payloadJson: String?,
     ): Long {
         if (accountId <= 0L || operation.isBlank()) return -1L
+        val normalizedProvider = provider.ifBlank { GOOGLE_DRIVE_PROVIDER }
+        if (normalizedProvider != GOOGLE_DRIVE_PROVIDER) return -1L
         val insertedId =
             runBlocking(Dispatchers.IO) {
                 runCatching {
-                    ensureRoomAccountRow(accountId, provider, "acct_$accountId", null)
+                    ensureRoomAccountRow(accountId, normalizedProvider, "acct_$accountId", null)
                     database.pendingOperationDao().insert(
                         PendingOperationEntity(
                             accountId = accountId,
@@ -447,9 +532,19 @@ class NativeCloudBridge(
             resolver.update(uri, values, null, null)
             true
         } else {
-            val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            downloadsDir.mkdirs()
-            FileOutputStream(File(downloadsDir, safeName)).use { out -> out.write(bytes) }
+            val hasLegacyPerm =
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                ) == PackageManager.PERMISSION_GRANTED
+            val targetDir =
+                if (hasLegacyPerm) {
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                } else {
+                    context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+                }
+            targetDir.mkdirs()
+            FileOutputStream(File(targetDir, safeName)).use { out -> out.write(bytes) }
             true
         }
     }
@@ -477,6 +572,10 @@ class NativeCloudBridge(
         const val JS_INTERFACE_NAME = "UnifiedCloudBridge"
         private const val TAG = "NativeCloudBridge"
         private const val OFFLINE_CACHE_DIR_NAME = "offline_pin_cache"
-        private const val OAUTH_REDIRECT_URI = "com.unifiedcloud.filemanager:/oauth2redirect"
+        private const val GOOGLE_DRIVE_PROVIDER = "GOOGLE_DRIVE"
+        private const val OAUTH_REDIRECT_URI = "com.unifiedcloud.filemanager://oauth2redirect"
+        private const val TOKEN_REFRESH_LEAD_MILLIS = 60_000L
+        private const val DEFAULT_EXPIRES_SEC = 3600L
+        private const val MILLIS_PER_SECOND = 1000L
     }
 }

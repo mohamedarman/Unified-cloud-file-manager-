@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { authService, AuthError, generateLocalInitialsAvatar } from '../authService';
+import {
+  ADMIN_EMAIL,
+  authService,
+  AuthError,
+  generateLocalInitialsAvatar,
+  isVerifiedAdmin,
+} from '../authService';
 
 // Mock localStorage for Node test environment
 const localStorageMock = (() => {
@@ -142,5 +148,28 @@ describe('AuthService Cryptographic Authentication & Security', () => {
     const switched = await authService.switchAccount(reg1.user.id);
     expect(switched.user.email).toBe('user1@test.com');
     expect(switched.session.userId).toBe(reg1.user.id);
+  });
+
+  it('grants admin privileges solely to the verified admin email', async () => {
+    const localUnverified = await authService.register(ADMIN_EMAIL, 'SecurePass123!', 'Local Admin Attempt');
+    expect(isVerifiedAdmin(localUnverified.user)).toBe(false);
+
+    const otherVerified = await authService.authenticateFromVerifiedOAuth({
+      uid: 'other_uid',
+      email: 'someoneelse@gmail.com',
+      displayName: 'Regular User',
+      idToken: 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.other',
+      emailVerified: true,
+    });
+    expect(isVerifiedAdmin(otherVerified.user)).toBe(false);
+
+    const verifiedAdmin = await authService.authenticateFromVerifiedOAuth({
+      uid: 'admin_uid',
+      email: ADMIN_EMAIL,
+      displayName: 'Mohamed Arman',
+      idToken: 'eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.admin',
+      emailVerified: true,
+    });
+    expect(isVerifiedAdmin(verifiedAdmin.user)).toBe(true);
   });
 });

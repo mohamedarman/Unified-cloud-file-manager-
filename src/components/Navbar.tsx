@@ -1,23 +1,19 @@
 import React, { useState } from 'react';
 import {
-  Cloud,
   Search,
-  AlertTriangle,
-  User as UserIcon,
   Sun,
   Moon,
-  Monitor,
   Keyboard,
   LogOut,
   ChevronDown,
-  CheckCircle2,
-  Layers,
-  Sparkles,
-  Smartphone,
+  ShieldAlert,
+  Upload,
 } from 'lucide-react';
 import { useFileManager } from '../context/FileManagerContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
+import { DriveHubLogo } from './common/BrandGraphics';
+import { toast } from 'sonner';
 
 interface NavbarProps {
   onOpenUpload?: () => void;
@@ -33,7 +29,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenShortcuts,
 }) => {
   const {
-    currentTab,
     setCurrentTab,
     accounts,
     activeAccountId,
@@ -41,76 +36,82 @@ export const Navbar: React.FC<NavbarProps> = ({
   } = useFileManager();
 
   const { resolvedTheme, toggleTheme } = useTheme();
-  const { user, logout, availableUsers, switchAccount } = useAuth();
+  const { user, isAdmin, logout, availableUsers, switchAccount } = useAuth();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800">
-      <div className="flex items-center justify-between gap-4 px-4 sm:px-6 py-2.5">
-        {/* Zone 1: Brand Wordmark */}
-        <div
-          onClick={() => setCurrentTab('files')}
-          className="flex items-center gap-2.5 cursor-pointer shrink-0"
+    <header className="sticky top-0 z-30 h-14 bg-[#FFFFFF] dark:bg-[#121928] border-b border-[#DCE0EC] dark:border-[#222C42] transition-colors duration-150">
+      <div className="h-full flex items-center justify-between gap-4 px-4 sm:px-6">
+        {/* Brand Wordmark */}
+        <button
+          type="button"
+          onClick={() => setCurrentTab('dashboard')}
+          className="flex items-center gap-2.5 cursor-pointer shrink-0 rounded-md py-1 pr-2"
         >
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-xs">
-            <Cloud className="w-4 h-4" />
-          </div>
-          <div>
-            <span className="text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white block leading-tight">
-              Unified Cloud File Manager
-            </span>
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 hidden sm:block">
-              Isolated Multi-Account Storage Workspace
-            </span>
-          </div>
-        </div>
+          <DriveHubLogo className="w-7 h-7" />
+          <span className="font-display text-[17px] leading-none font-semibold tracking-[-0.02em] text-[#16181D] dark:text-[#EEF0F4]">
+            DriveHub
+          </span>
+        </button>
 
-        {/* Zone 2: Account Scope Selector & Quick Command Search */}
-        <div className="hidden lg:flex items-center gap-3 flex-1 max-w-xl mx-4">
+        {/* Command Search & Account Filter */}
+        <div className="hidden lg:flex items-center gap-2.5 flex-1 max-w-xl mx-4">
           {onOpenCommandPalette && (
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              className="flex-1 flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs border border-slate-200/80 dark:border-slate-700/70 transition cursor-pointer"
+              className="flex-1 h-9 flex items-center justify-between gap-2 px-3 rounded-lg bg-[#F5F6FA] dark:bg-[#0B101B] hover:bg-[#ECEFF6] dark:hover:bg-[#192236] text-[#4D5361] dark:text-[#A6AFBE] text-[13px] border border-[#DCE0EC] dark:border-[#222C42] transition-colors duration-150 cursor-pointer"
             >
               <span className="flex items-center gap-2">
-                <Search className="w-3.5 h-3.5" />
-                <span>Search files, accounts, or run command...</span>
+                <Search className="w-4 h-4 stroke-[1.5] text-[#767D8C] dark:text-[#737D91]" />
+                <span>Search files, Gmail accounts, or actions</span>
               </span>
-              <kbd className="px-1.5 py-0.5 text-[10px] font-mono bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 rounded border border-slate-200 dark:border-slate-700">
+              <kbd className="px-1.5 py-0.5 text-[11px] font-mono bg-[#FFFFFF] dark:bg-[#121928] text-[#767D8C] dark:text-[#A6AFBE] rounded border border-[#DCE0EC] dark:border-[#222C42]">
                 ⌘K
               </kbd>
             </button>
           )}
 
           <select
-            aria-label="Filter by connected cloud account"
+            aria-label="Filter by connected Gmail Drive account"
             value={activeAccountId}
             onChange={(e) => {
               const val = e.target.value;
               setActiveAccountId(val === 'ALL' ? 'ALL' : Number(val));
             }}
-            className="px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 outline-none cursor-pointer"
+            className="h-9 px-3 rounded-lg text-[13px] font-medium bg-[#F5F6FA] dark:bg-[#0B101B] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42] outline-none focus:border-[#1E4DD8] cursor-pointer"
           >
-            <option value="ALL">All Accounts ({accounts.length})</option>
+            <option value="ALL">All Drives ({accounts.length})</option>
             {accounts.map((acc) => (
               <option key={acc.localId} value={acc.localId}>
-                {acc.badgeLabel} · {acc.displayEmail}
+                {acc.badgeLabel} ({acc.displayEmail})
               </option>
             ))}
           </select>
         </div>
 
-        {/* Zone 3: Quick Actions & User Profile */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Utility Actions & Profile */}
+        <div className="flex items-center gap-1.5 shrink-0">
           {onOpenCommandPalette && (
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              className="lg:hidden p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-              title="Search & Command Palette"
+              className="lg:hidden w-9 h-9 flex items-center justify-center rounded-lg text-[#4D5361] dark:text-[#A6AFBE] hover:bg-[#ECEFF6] dark:hover:bg-[#192236] transition-colors duration-150 cursor-pointer"
+              title="Search and commands"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-4 h-4 stroke-[1.5]" />
+            </button>
+          )}
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setCurrentTab('admin')}
+              className="hidden sm:inline-flex h-9 items-center gap-2 px-3 rounded-lg bg-[#E6F4F1] dark:bg-[#0F2A2A] border border-[#0E7C7B]/25 dark:border-[#2DD4BF]/25 text-[#0E7C7B] dark:text-[#2DD4BF] text-[13px] font-medium hover:opacity-90 transition-opacity duration-150 cursor-pointer"
+              title="Sole Administrator Console"
+            >
+              <ShieldAlert className="w-4 h-4 stroke-[1.5]" />
+              <span>Admin</span>
             </button>
           )}
 
@@ -118,8 +119,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenUpload}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer"
+              className="hidden sm:inline-flex h-9 items-center gap-2 px-4 rounded-lg bg-[#1E4DD8] hover:bg-[#173EB3] text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer"
             >
+              <Upload className="w-4 h-4 stroke-[1.5]" />
               <span>Upload</span>
             </button>
           )}
@@ -128,23 +130,23 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenShortcuts}
-              className="hidden md:inline-flex p-2 rounded-xl text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-              title="Keyboard Shortcuts (?)"
+              className="hidden md:inline-flex w-9 h-9 items-center justify-center rounded-lg text-[#767D8C] dark:text-[#737D91] hover:bg-[#ECEFF6] dark:hover:bg-[#192236] hover:text-[#16181D] dark:hover:text-[#EEF0F4] transition-colors duration-150 cursor-pointer"
+              title="Keyboard shortcuts (?)"
             >
-              <Keyboard className="w-4 h-4" />
+              <Keyboard className="w-4 h-4 stroke-[1.5]" />
             </button>
           )}
 
           <button
             type="button"
             onClick={toggleTheme}
-            className="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-lg text-[#767D8C] dark:text-[#737D91] hover:bg-[#ECEFF6] dark:hover:bg-[#192236] hover:text-[#16181D] dark:hover:text-[#EEF0F4] transition-colors duration-150 cursor-pointer"
             title={`Theme: ${resolvedTheme}`}
           >
             {resolvedTheme === 'dark' ? (
-              <Sun className="w-4 h-4 text-amber-400" />
+              <Sun className="w-4 h-4 stroke-[1.5]" />
             ) : (
-              <Moon className="w-4 h-4 text-slate-600" />
+              <Moon className="w-4 h-4 stroke-[1.5]" />
             )}
           </button>
 
@@ -153,35 +155,42 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                className="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
+                className="h-9 flex items-center gap-2 px-2 rounded-lg hover:bg-[#ECEFF6] dark:hover:bg-[#192236] transition-colors duration-150 cursor-pointer"
               >
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 hidden md:inline">
-                  {user.name}
-                </span>
                 {user.avatarUrl ? (
                   <img
                     src={user.avatarUrl}
                     alt={user.name}
-                    className="w-7 h-7 rounded-lg object-cover border border-slate-200 dark:border-slate-700"
+                    className="w-7 h-7 rounded-md object-cover border border-[#DCE0EC] dark:border-[#222C42]"
                   />
                 ) : (
-                  <div className="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs font-bold">
+                  <div className="w-7 h-7 rounded-md bg-[#1E4DD8] text-white flex items-center justify-center text-[12px] font-medium">
                     {user.name.charAt(0).toUpperCase()}
                   </div>
                 )}
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                <span className="text-[13px] font-medium text-[#16181D] dark:text-[#EEF0F4] hidden md:inline max-w-[140px] truncate">
+                  {user.name}
+                </span>
+                <ChevronDown className="w-3.5 h-3.5 stroke-[1.5] text-[#767D8C] dark:text-[#737D91]" />
               </button>
 
               {isUserMenuOpen && (
                 <div
                   onMouseLeave={() => setIsUserMenuOpen(false)}
-                  className="absolute right-0 top-full mt-1.5 w-60 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl py-2 z-50 text-xs space-y-1"
+                  className="absolute right-0 top-full mt-2 w-64 bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-xl shadow-[0_12px_32px_rgba(11,16,27,0.12)] dark:shadow-[0_16px_40px_rgba(0,0,0,0.45)] py-2 z-50 text-[13px] space-y-1"
                 >
-                  <div className="px-3 py-1.5 border-b border-slate-100 dark:border-slate-800">
-                    <p className="font-semibold text-slate-900 dark:text-white truncate">
-                      {user.name}
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  <div className="px-3.5 py-2 border-b border-[#DCE0EC] dark:border-[#222C42]">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-medium text-[#16181D] dark:text-[#EEF0F4] truncate">
+                        {user.name}
+                      </p>
+                      {isAdmin && (
+                        <span className="text-[11px] font-medium text-[#0E7C7B] dark:text-[#2DD4BF]">
+                          Admin
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[12px] text-[#767D8C] dark:text-[#737D91] truncate">
                       {user.email}
                     </p>
                   </div>
@@ -192,13 +201,27 @@ export const Navbar: React.FC<NavbarProps> = ({
                       setCurrentTab('accounts');
                       setIsUserMenuOpen(false);
                     }}
-                    className="w-full text-left px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-between"
+                    className="w-full text-left px-3.5 py-2 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] text-[#16181D] dark:text-[#EEF0F4] flex items-center justify-between cursor-pointer"
                   >
-                    <span>Connected Cloud Drives</span>
-                    <span className="text-[10px] font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
+                    <span>Gmail Drives</span>
+                    <span className="text-[12px] font-mono tabular-nums text-[#767D8C] dark:text-[#737D91]">
                       {accounts.length}
                     </span>
                   </button>
+
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCurrentTab('admin');
+                        setIsUserMenuOpen(false);
+                      }}
+                      className="w-full text-left px-3.5 py-2 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] text-[#0E7C7B] dark:text-[#2DD4BF] font-medium flex items-center gap-2 cursor-pointer"
+                    >
+                      <ShieldAlert className="w-4 h-4 stroke-[1.5]" />
+                      <span>Admin security console</span>
+                    </button>
+                  )}
 
                   {onOpenAddAccount && (
                     <button
@@ -207,16 +230,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setIsUserMenuOpen(false);
                         onOpenAddAccount();
                       }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-blue-600 dark:text-blue-400 font-medium"
+                      className="w-full text-left px-3.5 py-2 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] text-[#1E4DD8] dark:text-[#5B8DEF] font-medium cursor-pointer"
                     >
-                      + Connect Cloud Account
+                      Connect Gmail Drive
                     </button>
                   )}
 
                   {availableUsers.length > 1 && (
-                    <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
-                      <span className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
-                        Switch Workspace User
+                    <div className="pt-1 border-t border-[#DCE0EC] dark:border-[#222C42]">
+                      <span className="px-3.5 py-1 text-[12px] text-[#767D8C] dark:text-[#737D91] block">
+                        Switch workspace user
                       </span>
                       {availableUsers
                         .filter((u) => u.id !== user.id)
@@ -226,9 +249,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                             type="button"
                             onClick={async () => {
                               setIsUserMenuOpen(false);
-                              await switchAccount(other.id);
+                              try {
+                                await switchAccount(other.id);
+                              } catch (err: unknown) {
+                                toast.error(
+                                  err instanceof Error ? err.message : 'Unable to switch user session'
+                                );
+                              }
                             }}
-                            className="w-full text-left px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 truncate"
+                            className="w-full text-left px-3.5 py-2 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] text-[#4D5361] dark:text-[#A6AFBE] truncate cursor-pointer"
                           >
                             {other.name} ({other.email})
                           </button>
@@ -236,16 +265,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   )}
 
-                  <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
+                  <div className="pt-1 border-t border-[#DCE0EC] dark:border-[#222C42]">
                     <button
                       type="button"
                       onClick={() => {
                         setCurrentTab('legal');
                         setIsUserMenuOpen(false);
                       }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+                      className="w-full text-left px-3.5 py-2 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] text-[#4D5361] dark:text-[#A6AFBE] cursor-pointer"
                     >
-                      Privacy Policy & Legal
+                      Privacy and legal
                     </button>
                     <button
                       type="button"
@@ -253,10 +282,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                         setIsUserMenuOpen(false);
                         logout();
                       }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 font-medium flex items-center gap-2"
+                      className="w-full text-left px-3.5 py-2 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] text-[#C83232] dark:text-[#F87171] font-medium flex items-center gap-2 cursor-pointer"
                     >
-                      <LogOut className="w-3.5 h-3.5" />
-                      <span>Sign Out</span>
+                      <LogOut className="w-4 h-4 stroke-[1.5]" />
+                      <span>Sign out</span>
                     </button>
                   </div>
                 </div>
@@ -268,4 +297,3 @@ export const Navbar: React.FC<NavbarProps> = ({
     </header>
   );
 };
-

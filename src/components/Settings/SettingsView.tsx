@@ -13,7 +13,6 @@ import {
   Monitor,
   Shield,
   Layers,
-  Sparkles,
   Info,
   Laptop,
 } from 'lucide-react';
@@ -78,181 +77,177 @@ export const SettingsView: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-28 sm:pb-28 space-y-6 bg-slate-50/50 dark:bg-slate-950 transition-colors">
-      {/* Header */}
-      <div className="pb-3 border-b border-slate-200 dark:border-slate-800">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-          <Settings className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-          <span>App Preferences & Settings</span>
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          Configure appearance theme, storage caching, mobile behavior, and profile settings
-        </p>
-      </div>
+    <div className="flex-1 overflow-y-auto p-6 pb-28 space-y-6 bg-[#F5F6FA] dark:bg-[#0B101B] transition-colors duration-150">
+      <div className="max-w-3xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="pb-6 border-b border-[#DCE0EC] dark:border-[#222C42]">
+          <h1 className="font-display text-[28px] leading-[1.15] font-semibold tracking-[-0.02em] text-[#16181D] dark:text-[#EEF0F4]">
+            Settings
+          </h1>
+          <p className="text-[14px] text-[#5A606D] dark:text-[#9DA7BB] mt-1">
+            Appearance, offline cache, mobile viewport, and workspace preferences
+          </p>
+        </div>
 
-      <div className="max-w-3xl space-y-6">
-        {/* 1. Theme & Appearance Selection (Sun, Dark, System) */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-4 transition-colors">
+        {/* Theme & Appearance */}
+        <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] p-5 space-y-4 transition-colors duration-150">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                Appearance & Theme
-              </h3>
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                Global Color Palette
+              <h2 className="font-display text-[15px] font-semibold text-[#16181D] dark:text-[#EEF0F4]">
+                Theme
+              </h2>
+              <p className="text-[13px] text-[#5A606D] dark:text-[#9DA7BB] mt-0.5">
+                Select surface palette
               </p>
             </div>
 
-            <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-              Active: {resolvedTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+            <span className="text-[12px] font-mono text-[#5A606D] dark:text-[#9DA7BB]">
+              Active: {resolvedTheme === 'dark' ? 'Obsidian' : 'Mineral Paper'}
             </span>
           </div>
 
           {/* Theme Option Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {/* SUN THEME (LIGHT) */}
+            {/* LIGHT */}
             <button
               type="button"
               onClick={() => setThemeMode('light')}
-              className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
+              className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-colors duration-150 cursor-pointer ${
                 themeMode === 'light'
-                  ? 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/20 ring-2 ring-amber-500/20 shadow-xs'
-                  : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850 hover:border-slate-300 dark:hover:border-slate-700'
+                  ? 'border-[#1E4DD8] dark:border-[#5B8DEF] bg-[#EFF4FF] dark:bg-[#182236]'
+                  : 'border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] hover:border-[#B5C0D6] dark:hover:border-[#344363]'
               }`}
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center text-amber-600 dark:text-amber-400 shadow-2xs">
-                    <Sun className="w-5 h-5" />
+                  <div className="w-8 h-8 rounded-lg bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-center text-[#5A606D] dark:text-[#9DA7BB]">
+                    <Sun className="w-4 h-4 stroke-[1.5]" />
                   </div>
                   {themeMode === 'light' && (
-                    <span className="w-5 h-5 rounded-full bg-amber-500 text-white flex items-center justify-center text-xs">
-                      <Check className="w-3 h-3 stroke-[3]" />
+                    <span className="w-5 h-5 rounded-full bg-[#1E4DD8] text-white flex items-center justify-center">
+                      <Check className="w-3 h-3 stroke-[2]" />
                     </span>
                   )}
                 </div>
 
                 <div>
-                  <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                    Sun Theme
+                  <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                    Light
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                    Crisp, vibrant light palette designed for well-lit daytime environments.
+                  <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-0.5 leading-snug">
+                    Mineral paper surface tailored for bright rooms.
                   </p>
                 </div>
               </div>
 
-              {/* Miniature UI Preview Swatch */}
-              <div className="mt-3 p-1.5 rounded-lg bg-white border border-slate-200 shadow-2xs space-y-1">
-                <div className="h-2 bg-slate-200 rounded-sm w-3/4" />
-                <div className="h-2 bg-amber-100 rounded-sm w-1/2" />
+              <div className="mt-3 p-1.5 rounded-lg bg-[#F5F6FA] border border-[#DCE0EC] space-y-1">
+                <div className="h-1.5 bg-[#DCE0EC] rounded-xs w-3/4" />
+                <div className="h-1.5 bg-[#1E4DD8] rounded-xs w-1/2" />
               </div>
             </button>
 
-            {/* DARK THEME (NIGHT) */}
+            {/* DARK */}
             <button
               type="button"
               onClick={() => setThemeMode('dark')}
-              className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
+              className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-colors duration-150 cursor-pointer ${
                 themeMode === 'dark'
-                  ? 'border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/20 ring-2 ring-indigo-500/20 shadow-xs'
-                  : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850 hover:border-slate-300 dark:hover:border-slate-700'
+                  ? 'border-[#1E4DD8] dark:border-[#5B8DEF] bg-[#EFF4FF] dark:bg-[#182236]'
+                  : 'border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] hover:border-[#B5C0D6] dark:hover:border-[#344363]'
               }`}
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="w-9 h-9 rounded-xl bg-indigo-100 dark:bg-indigo-950 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-2xs">
-                    <Moon className="w-5 h-5" />
+                  <div className="w-8 h-8 rounded-lg bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-center text-[#5A606D] dark:text-[#9DA7BB]">
+                    <Moon className="w-4 h-4 stroke-[1.5]" />
                   </div>
                   {themeMode === 'dark' && (
-                    <span className="w-5 h-5 rounded-full bg-indigo-600 text-white flex items-center justify-center text-xs">
-                      <Check className="w-3 h-3 stroke-[3]" />
+                    <span className="w-5 h-5 rounded-full bg-[#1E4DD8] text-white flex items-center justify-center">
+                      <Check className="w-3 h-3 stroke-[2]" />
                     </span>
                   )}
                 </div>
 
                 <div>
-                  <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                    Dark Theme
+                  <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                    Dark
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                    Deep charcoal and slate palette reducing eye fatigue in low-light conditions.
+                  <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-0.5 leading-snug">
+                    Deep Prussian obsidian surface built for low light.
                   </p>
                 </div>
               </div>
 
-              {/* Miniature UI Preview Swatch */}
-              <div className="mt-3 p-1.5 rounded-lg bg-slate-900 border border-slate-700 shadow-2xs space-y-1">
-                <div className="h-2 bg-slate-700 rounded-sm w-3/4" />
-                <div className="h-2 bg-indigo-600 rounded-sm w-1/2" />
+              <div className="mt-3 p-1.5 rounded-lg bg-[#0B101B] border border-[#222C42] space-y-1">
+                <div className="h-1.5 bg-[#222C42] rounded-xs w-3/4" />
+                <div className="h-1.5 bg-[#5B8DEF] rounded-xs w-1/2" />
               </div>
             </button>
 
-            {/* SYSTEM DEFAULT (AUTO) */}
+            {/* SYSTEM */}
             <button
               type="button"
               onClick={() => setThemeMode('system')}
-              className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
+              className={`p-4 rounded-xl border text-left flex flex-col justify-between transition-colors duration-150 cursor-pointer ${
                 themeMode === 'system'
-                  ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/20 ring-2 ring-blue-500/20 shadow-xs'
-                  : 'border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850 hover:border-slate-300 dark:hover:border-slate-700'
+                  ? 'border-[#1E4DD8] dark:border-[#5B8DEF] bg-[#EFF4FF] dark:bg-[#182236]'
+                  : 'border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] hover:border-[#B5C0D6] dark:hover:border-[#344363]'
               }`}
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950 flex items-center justify-center text-blue-600 dark:text-blue-400 shadow-2xs">
-                    <Monitor className="w-5 h-5" />
+                  <div className="w-8 h-8 rounded-lg bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-center text-[#5A606D] dark:text-[#9DA7BB]">
+                    <Monitor className="w-4 h-4 stroke-[1.5]" />
                   </div>
                   {themeMode === 'system' && (
-                    <span className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-xs">
-                      <Check className="w-3 h-3 stroke-[3]" />
+                    <span className="w-5 h-5 rounded-full bg-[#1E4DD8] text-white flex items-center justify-center">
+                      <Check className="w-3 h-3 stroke-[2]" />
                     </span>
                   )}
                 </div>
 
                 <div>
-                  <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                    System Default
+                  <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                    System
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-                    Automatically adapts to your device operating system preference.
+                  <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-0.5 leading-snug">
+                    Matches your OS light and dark appearance setting.
                   </p>
                 </div>
               </div>
 
-              {/* Miniature Split Preview Swatch */}
-              <div className="mt-3 p-1.5 rounded-lg bg-gradient-to-r from-white to-slate-900 border border-slate-300 dark:border-slate-700 shadow-2xs space-y-1">
-                <div className="h-2 bg-slate-400/40 rounded-sm w-3/4" />
-                <div className="h-2 bg-blue-500 rounded-sm w-1/2" />
+              <div className="mt-3 p-1.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#ECEEF4] dark:bg-[#121928] space-y-1">
+                <div className="h-1.5 bg-[#8E95A2]/50 rounded-xs w-3/4" />
+                <div className="h-1.5 bg-[#1E4DD8] dark:bg-[#5B8DEF] rounded-xs w-1/2" />
               </div>
             </button>
           </div>
         </div>
 
-        {/* User Profile Card */}
+        {/* User Profile */}
         {user && (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-4 transition-colors">
-            <h3 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-              User Profile
-            </h3>
+          <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] p-5 space-y-4 transition-colors duration-150">
+            <h2 className="text-[13px] font-medium text-[#5A606D] dark:text-[#9DA7BB]">
+              Signed-in profile
+            </h2>
 
             <div className="flex items-center gap-4">
               {user.avatarUrl ? (
                 <img
                   src={user.avatarUrl}
                   alt={user.name}
-                  className="w-14 h-14 rounded-2xl border border-slate-200 dark:border-slate-700 object-cover"
+                  className="w-12 h-12 rounded-xl border border-[#DCE0EC] dark:border-[#222C42] object-cover"
                 />
               ) : (
-                <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white font-bold flex items-center justify-center text-xl">
+                <div className="w-12 h-12 rounded-xl bg-[#1E4DD8] dark:bg-[#5B8DEF] text-white dark:text-[#0B101B] font-semibold flex items-center justify-center text-[18px]">
                   {user.name.charAt(0).toUpperCase()}
                 </div>
               )}
 
               <div className="space-y-0.5">
-                <h4 className="font-bold text-slate-900 dark:text-white text-base">{user.name}</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{user.email}</p>
-                <span className="inline-block text-[10px] uppercase font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-800">
+                <h3 className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-[15px]">{user.name}</h3>
+                <p className="text-[13px] text-[#5A606D] dark:text-[#9DA7BB]">{user.email}</p>
+                <span className="inline-block text-[12px] font-mono text-[#0E7C7B] dark:text-[#2DD4BF]">
                   {user.provider} verified
                 </span>
               </div>
@@ -260,53 +255,53 @@ export const SettingsView: React.FC = () => {
           </div>
         )}
 
-        {/* View & Interface Preferences */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-4 transition-colors">
-          <h3 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Display & Browsing Preferences
-          </h3>
+        {/* Browsing Preferences */}
+        <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] p-5 space-y-4 transition-colors duration-150">
+          <h2 className="font-display text-[15px] font-semibold text-[#16181D] dark:text-[#EEF0F4]">
+            Display & browsing preferences
+          </h2>
 
-          <form onSubmit={handleSavePreferences} className="space-y-4 text-xs">
+          <form onSubmit={handleSavePreferences} className="space-y-4 text-[13px]">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-                  Default File View Mode
+                <label className="font-medium text-[#5A606D] dark:text-[#9DA7BB] block mb-1.5">
+                  Default file layout
                 </label>
                 <select
                   value={viewMode}
                   onChange={(e) => setViewMode(e.target.value as 'grid' | 'list')}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-200 outline-none focus:border-blue-500"
+                  className="w-full bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg px-3 py-2 text-[#16181D] dark:text-[#EEF0F4] outline-none focus:border-[#1E4DD8] dark:focus:border-[#5B8DEF]"
                 >
-                  <option value="grid">Responsive Grid Cards</option>
-                  <option value="list">Detailed Table Rows</option>
+                  <option value="grid">Grid cards</option>
+                  <option value="list">Table rows</option>
                 </select>
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-                  Default Sorting Order
+                <label className="font-medium text-[#5A606D] dark:text-[#9DA7BB] block mb-1.5">
+                  Default sort order
                 </label>
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-800 dark:text-slate-200 outline-none focus:border-blue-500"
+                  className="w-full bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg px-3 py-2 text-[#16181D] dark:text-[#EEF0F4] outline-none focus:border-[#1E4DD8] dark:focus:border-[#5B8DEF]"
                 >
-                  <option value="date_desc">Modified Date (Newest first)</option>
-                  <option value="date_asc">Modified Date (Oldest first)</option>
+                  <option value="date_desc">Modified date (newest first)</option>
+                  <option value="date_asc">Modified date (oldest first)</option>
                   <option value="name_asc">Name (A to Z)</option>
                   <option value="name_desc">Name (Z to A)</option>
-                  <option value="size_desc">File Size (Largest first)</option>
+                  <option value="size_desc">File size (largest first)</option>
                 </select>
               </div>
             </div>
 
-            <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition">
+            <div className="space-y-1.5 pt-2 border-t border-[#ECEEF4] dark:border-[#222C42]">
+              <label className="flex items-center justify-between p-2.5 rounded-lg hover:bg-[#F5F6FA] dark:hover:bg-[#182236] cursor-pointer transition-colors">
                 <div>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                    Compact Mobile Viewport Frame
+                  <span className="font-medium text-[#16181D] dark:text-[#EEF0F4] block">
+                    Compact mobile viewport frame
                   </span>
-                  <span className="text-slate-400 text-[11px]">
+                  <span className="text-[#5A606D] dark:text-[#9DA7BB] text-[12px]">
                     Constrain desktop canvas to mobile width for responsive inspection
                   </span>
                 </div>
@@ -314,94 +309,94 @@ export const SettingsView: React.FC = () => {
                   type="checkbox"
                   checked={isMobilePreview}
                   onChange={(e) => setIsMobilePreview(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 cursor-pointer"
+                  className="w-4 h-4 accent-[#1E4DD8] rounded cursor-pointer"
                 />
               </label>
 
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition">
+              <label className="flex items-center justify-between p-2.5 rounded-lg hover:bg-[#F5F6FA] dark:hover:bg-[#182236] cursor-pointer transition-colors">
                 <div>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                    Background Transfer Notifications
+                  <span className="font-medium text-[#16181D] dark:text-[#EEF0F4] block">
+                    Background transfer notifications
                   </span>
-                  <span className="text-slate-400 text-[11px]">
-                    Show progress and completion alerts for uploads and downloads
+                  <span className="text-[#5A606D] dark:text-[#9DA7BB] text-[12px]">
+                    Show progress and completion notices for uploads and downloads
                   </span>
                 </div>
                 <input
                   type="checkbox"
                   checked={notificationsEnabled}
                   onChange={(e) => setNotificationsEnabled(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 cursor-pointer"
+                  className="w-4 h-4 accent-[#1E4DD8] rounded cursor-pointer"
                 />
               </label>
 
-              <label className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer transition">
+              <label className="flex items-center justify-between p-2.5 rounded-lg hover:bg-[#F5F6FA] dark:hover:bg-[#182236] cursor-pointer transition-colors">
                 <div>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                    Sync Only on Unmetered Wi-Fi
+                  <span className="font-medium text-[#16181D] dark:text-[#EEF0F4] block">
+                    Sync only on unmetered Wi-Fi
                   </span>
-                  <span className="text-slate-400 text-[11px]">
-                    Avoid cellular data consumption for heavy thumbnail previews and media
+                  <span className="text-[#5A606D] dark:text-[#9DA7BB] text-[12px]">
+                    Avoid cellular data usage for heavy media previews
                   </span>
                 </div>
                 <input
                   type="checkbox"
                   checked={offlineSyncWifiOnly}
                   onChange={(e) => setOfflineSyncWifiOnly(e.target.checked)}
-                  className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500 cursor-pointer"
+                  className="w-4 h-4 accent-[#1E4DD8] rounded cursor-pointer"
                 />
               </label>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-3 pt-2">
               {saveSuccess && (
-                <span className="text-emerald-600 dark:text-emerald-400 flex items-center gap-1 font-medium">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>Preferences saved!</span>
+                <span className="text-[#0E7C7B] dark:text-[#2DD4BF] flex items-center gap-1.5 text-[12px] font-medium">
+                  <Check className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Preferences saved</span>
                 </span>
               )}
               <button
                 type="submit"
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-xs transition"
+                className="px-4 py-2 bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-[#FFFFFF] dark:text-[#0B101B] font-medium rounded-lg transition-colors cursor-pointer"
               >
-                Save Preferences
+                Save preferences
               </button>
             </div>
           </form>
         </div>
 
         {/* Cache and Storage Hygiene */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-4 transition-colors">
-          <h3 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Local Cache & Storage Hygiene
+        <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] p-5 space-y-4">
+          <h3 className="font-display text-sm font-semibold text-[#16181D] dark:text-[#EEF0F4]">
+            Local cache & data reset
           </h3>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-[#F5F6FA] dark:bg-[#0B101B] rounded-lg border border-[#DCE0EC] dark:border-[#222C42] text-[13px]">
             <div className="space-y-0.5">
-              <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                Clear Ephemeral Thumbnail & Index Cache
+              <span className="font-medium text-[#16181D] dark:text-[#EEF0F4] block">
+                Clear temporary preview cache
               </span>
-              <p className="text-slate-500 dark:text-slate-400 text-[11px]">
-                Purges in-memory directory blobs and preview snapshots without disconnecting cloud accounts.
+              <p className="text-[#5A606D] dark:text-[#9DA7BB] text-[12px]">
+                Purges in-memory directory snapshots without disconnecting Gmail accounts.
               </p>
             </div>
 
             <button
               onClick={handleClearCache}
               disabled={cacheCleared}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-medium transition text-xs shrink-0"
+              className="px-3 py-1.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] font-medium transition-colors text-[12px] shrink-0 cursor-pointer"
             >
-              {cacheCleared ? 'Cache Cleared!' : 'Purge Cache'}
+              {cacheCleared ? 'Cache cleared' : 'Purge cache'}
             </button>
           </div>
 
-          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+          <div className="pt-3 border-t border-[#ECEEF4] dark:border-[#222C42] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px]">
             <div>
-              <span className="font-semibold text-rose-600 dark:text-rose-400 block">
-                Factory Reset All Local Data
+              <span className="font-medium text-[#B91C1C] dark:text-[#F87171] block">
+                Reset all local data
               </span>
-              <span className="text-slate-400 text-[11px]">
-                Disconnects all accounts, clears operations history, and resets all locally cached metadata, offline bytes, and connected account sessions
+              <span className="text-[#5A606D] dark:text-[#9DA7BB] text-[12px]">
+                Disconnects linked Drive accounts and clears locally cached metadata and offline snapshots.
               </span>
             </div>
 
@@ -410,26 +405,26 @@ export const SettingsView: React.FC = () => {
                 resetAllData();
                 toast.success('Local workspace data cleared.');
               }}
-              className="px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-medium transition text-xs shrink-0 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-[#FEF2F2] dark:bg-[#2A1416] hover:bg-[#FEE2E2] dark:hover:bg-[#3A1A1D] text-[#B91C1C] dark:text-[#FCA5A5] border border-[#FECACA] dark:border-[#5F2226] font-medium transition-colors text-[12px] shrink-0 cursor-pointer"
             >
-              Reset All
+              Reset all
             </button>
           </div>
         </div>
 
         {/* Legal, Privacy & Cookie Preferences */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-4 transition-colors">
+        <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] p-5 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                Legal, Privacy & Disclosures
+              <h3 className="font-display text-sm font-semibold text-[#16181D] dark:text-[#EEF0F4]">
+                Legal, privacy & disclosures
               </h3>
-              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                Compliance & User Rights
+              <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-0.5">
+                Compliance commitments and local storage controls
               </p>
             </div>
-            <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-              GDPR / CCPA Ready
+            <span className="text-[12px] font-mono px-2.5 py-0.5 rounded-full bg-[#F5F6FA] dark:bg-[#0B101B] text-[#5A606D] dark:text-[#9DA7BB] border border-[#DCE0EC] dark:border-[#222C42]">
+              GDPR / CCPA
             </span>
           </div>
 
@@ -440,13 +435,13 @@ export const SettingsView: React.FC = () => {
                 if (typeof window !== 'undefined') window.location.hash = '#/privacy';
                 setCurrentTab('legal');
               }}
-              className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 bg-slate-50/50 dark:bg-slate-850 text-left transition cursor-pointer group"
+              className="p-3.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] hover:border-[#1E4DD8] dark:hover:border-[#5B8DEF] bg-[#F5F6FA] dark:bg-[#0B101B] text-left transition-colors cursor-pointer group"
             >
-              <div className="font-semibold text-xs text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 flex items-center justify-between">
+              <div className="font-medium text-[13px] text-[#16181D] dark:text-[#EEF0F4] flex items-center justify-between">
                 <span>Privacy Policy</span>
-                <span className="text-slate-400">→</span>
+                <span className="text-[#5A606D] dark:text-[#9DA7BB] group-hover:text-[#1E4DD8] dark:group-hover:text-[#5B8DEF]">Open</span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1">
                 Read our client-side data minimization and Google API Limited Use commitments.
               </p>
             </button>
@@ -457,34 +452,34 @@ export const SettingsView: React.FC = () => {
                 if (typeof window !== 'undefined') window.location.hash = '#/terms';
                 setCurrentTab('legal');
               }}
-              className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 bg-slate-50/50 dark:bg-slate-850 text-left transition cursor-pointer group"
+              className="p-3.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] hover:border-[#1E4DD8] dark:hover:border-[#5B8DEF] bg-[#F5F6FA] dark:bg-[#0B101B] text-left transition-colors cursor-pointer group"
             >
-              <div className="font-semibold text-xs text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 flex items-center justify-between">
+              <div className="font-medium text-[13px] text-[#16181D] dark:text-[#EEF0F4] flex items-center justify-between">
                 <span>Terms of Service</span>
-                <span className="text-slate-400">→</span>
+                <span className="text-[#5A606D] dark:text-[#9DA7BB] group-hover:text-[#1E4DD8] dark:group-hover:text-[#5B8DEF]">Open</span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                Review software terms, cloud provider conditions, and acceptable use requirements.
+              <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1">
+                Review software terms, cloud provider conditions, and acceptable use rules.
               </p>
             </button>
           </div>
 
-          <div className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs">
+          <div className="flex items-center justify-between gap-3 p-3.5 bg-[#F5F6FA] dark:bg-[#0B101B] rounded-lg border border-[#DCE0EC] dark:border-[#222C42] text-[13px]">
             <div>
-              <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-                Manage Cookie & Local Storage Consent
+              <span className="font-medium text-[#16181D] dark:text-[#EEF0F4] block">
+                Manage cookie & local storage consent
               </span>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Reset your storage preferences banner to reconfigure essential or performance cache.
+              <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                Reset your storage notice to review essential and preference storage options.
               </p>
             </div>
             <button
               type="button"
               onClick={() => {
                 localStorage.removeItem('ucfm_cookie_consent');
-                toast.info('Storage consent preferences reset. The prompt will reappear on refresh or navigation.');
+                toast.info('Storage consent preferences reset.');
               }}
-              className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium transition cursor-pointer shrink-0"
+              className="px-3 py-1.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] text-[12px] font-medium transition-colors cursor-pointer shrink-0"
             >
               Reconfigure
             </button>

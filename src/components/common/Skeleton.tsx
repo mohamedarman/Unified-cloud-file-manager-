@@ -3,7 +3,7 @@ import React from 'react';
 export const Skeleton: React.FC<{ className?: string }> = ({ className = '' }) => {
   return (
     <div
-      className={`animate-pulse bg-slate-200 dark:bg-slate-800 rounded-lg ${className}`}
+      className={`bg-[#DCE0EC] dark:bg-[#222C42] rounded-lg ${className}`}
     />
   );
 };
@@ -26,7 +26,7 @@ export const TableSkeleton: React.FC<{ rows?: number }> = ({ rows = 5 }) => {
 
 export const MetricSkeleton: React.FC = () => {
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-3">
+    <div className="bg-[#ffffff] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-xl p-4 space-y-3">
       <div className="flex justify-between items-center">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-7 w-7 rounded-lg" />

@@ -17,8 +17,10 @@ import {
   WifiOff,
   ShieldCheck,
   LayoutDashboard,
+  ShieldAlert,
 } from 'lucide-react';
 import { useFileManager, NavigationTab } from '../context/FileManagerContext';
+import { useAuth } from '../context/AuthContext';
 
 interface SidebarProps {
   onOpenAddAccount?: () => void;
@@ -40,6 +42,7 @@ interface NavSection {
 export const Sidebar: React.FC<SidebarProps> = ({ onOpenAddAccount }) => {
   const { currentTab, setCurrentTab, setCurrentFolderId, files, accounts, pendingOperations } =
     useFileManager();
+  const { isAdmin } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const handleNav = (tab: NavigationTab) => {
@@ -51,77 +54,86 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenAddAccount }) => {
 
   const navSections: NavSection[] = [
     {
-      title: 'Cloud File Manager',
+      title: 'Drive workspace',
       items: [
         {
-          id: 'files' as NavigationTab,
-          label: 'All Files',
-          icon: <Folder className="w-4 h-4 shrink-0 text-amber-500" />,
+          id: 'dashboard',
+          label: 'Overview',
+          icon: <LayoutDashboard className="w-4 h-4 stroke-[1.5] shrink-0" />,
+        },
+        {
+          id: 'files',
+          label: 'All Drive files',
+          icon: <Folder className="w-4 h-4 stroke-[1.5] shrink-0" />,
           count: files.filter((f) => !f.isTrashed).length,
         },
         {
-          id: 'starred' as NavigationTab,
+          id: 'starred',
           label: 'Starred',
-          icon: <Star className="w-4 h-4 shrink-0 text-yellow-500" />,
+          icon: <Star className="w-4 h-4 stroke-[1.5] shrink-0" />,
           count: files.filter((f) => f.isStarred && !f.isTrashed).length,
         },
         {
-          id: 'gallery' as NavigationTab,
-          label: 'Media Gallery',
-          icon: <Image className="w-4 h-4 shrink-0 text-blue-500" />,
+          id: 'gallery',
+          label: 'Media gallery',
+          icon: <Image className="w-4 h-4 stroke-[1.5] shrink-0" />,
         },
         {
-          id: 'search' as NavigationTab,
-          label: 'Cross-Account Search',
-          icon: <Search className="w-4 h-4 shrink-0 text-indigo-500" />,
+          id: 'search',
+          label: 'Cross-Gmail search',
+          icon: <Search className="w-4 h-4 stroke-[1.5] shrink-0" />,
         },
         {
-          id: 'offline' as NavigationTab,
-          label: 'Offline Cache',
-          icon: <WifiOff className="w-4 h-4 shrink-0 text-cyan-500" />,
+          id: 'offline',
+          label: 'Offline cache',
+          icon: <WifiOff className="w-4 h-4 stroke-[1.5] shrink-0" />,
         },
         {
-          id: 'trash' as NavigationTab,
-          label: 'Trash Bin',
-          icon: <Trash2 className="w-4 h-4 shrink-0 text-rose-500" />,
+          id: 'trash',
+          label: 'Trash',
+          icon: <Trash2 className="w-4 h-4 stroke-[1.5] shrink-0" />,
           count: files.filter((f) => f.isTrashed).length,
         },
       ],
     },
     {
-      title: 'Governance & Accounts',
+      title: 'Accounts & governance',
       items: [
         {
-          id: 'accounts' as NavigationTab,
-          label: 'Connected Accounts',
-          icon: <Users className="w-4 h-4 shrink-0 text-violet-500" />,
+          id: 'accounts',
+          label: 'Gmail Drives',
+          icon: <Users className="w-4 h-4 stroke-[1.5] shrink-0" />,
           count: accounts.length,
         },
         {
-          id: 'quotas' as NavigationTab,
-          label: 'Storage & Quotas',
-          icon: <HardDrive className="w-4 h-4 shrink-0 text-emerald-500" />,
+          id: 'quotas',
+          label: 'Drive quotas',
+          icon: <HardDrive className="w-4 h-4 stroke-[1.5] shrink-0" />,
         },
         {
-          id: 'operations' as NavigationTab,
-          label: 'Operation Queue',
-          icon: <ListRestart className="w-4 h-4 shrink-0 text-orange-500" />,
+          id: 'operations',
+          label: 'Sync queue',
+          icon: <ListRestart className="w-4 h-4 stroke-[1.5] shrink-0" />,
           count: pendingOperations.length,
         },
         {
-          id: 'security' as NavigationTab,
-          label: 'Security & Audit',
-          icon: <ShieldCheck className="w-4 h-4 shrink-0 text-teal-500" />,
+          id: 'security',
+          label: 'Security & audit',
+          icon: <ShieldCheck className="w-4 h-4 stroke-[1.5] shrink-0" />,
         },
+        ...(isAdmin
+          ? [
+              {
+                id: 'admin' as NavigationTab,
+                label: 'Admin console',
+                icon: <ShieldAlert className="w-4 h-4 stroke-[1.5] shrink-0" />,
+              },
+            ]
+          : []),
         {
-          id: 'dashboard' as NavigationTab,
-          label: 'Command Center',
-          icon: <LayoutDashboard className="w-4 h-4 shrink-0 text-sky-500" />,
-        },
-        {
-          id: 'settings' as NavigationTab,
+          id: 'settings',
           label: 'Settings',
-          icon: <Settings className="w-4 h-4 shrink-0 text-slate-400" />,
+          icon: <Settings className="w-4 h-4 stroke-[1.5] shrink-0" />,
         },
       ],
     },
@@ -131,107 +143,124 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenAddAccount }) => {
     <aside
       className={`${
         isCollapsed ? 'w-16' : 'w-60'
-      } bg-slate-50/70 dark:bg-slate-900/70 border-r border-slate-200/80 dark:border-slate-800 hidden md:flex flex-col shrink-0 min-h-[calc(100vh-53px)] select-none transition-all duration-200`}
+      } bg-[#F5F6FA] dark:bg-[#0B101B] border-r border-[#DCE0EC] dark:border-[#222C42] hidden md:flex flex-col shrink-0 h-full min-h-0 select-none transition-[width] duration-150`}
     >
-      {/* Sidebar Header & Collapse Toggle */}
-      <div className="p-3 border-b border-slate-200/60 dark:border-slate-800 flex items-center justify-between">
+      {/* Sidebar Collapse Toggle */}
+      <div className="h-11 px-4 border-b border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-between shrink-0">
         {!isCollapsed && (
-          <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-            Menu
+          <span className="text-[12px] font-medium text-[#767D8C] dark:text-[#737D91]">
+            Archive index
           </span>
         )}
         <button
+          type="button"
           onClick={() => setIsCollapsed(!isCollapsed)}
-          className="p-1 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer mx-auto"
-          title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+          className="w-8 h-8 flex items-center justify-center rounded-md hover:bg-[#ECEFF6] dark:hover:bg-[#192236] text-[#767D8C] dark:text-[#737D91] hover:text-[#16181D] dark:hover:text-[#EEF0F4] transition-colors duration-150 cursor-pointer ml-auto"
+          title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
-          {isCollapsed ? <PanelLeft className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+          {isCollapsed ? (
+            <PanelLeft className="w-4 h-4 stroke-[1.5]" />
+          ) : (
+            <PanelLeftClose className="w-4 h-4 stroke-[1.5]" />
+          )}
         </button>
       </div>
 
-      {/* Main Nav Items */}
-      <div className="p-2 flex-1 overflow-y-auto space-y-4">
-        {navSections.map((sec) => (
-          <div key={sec.title} className="space-y-0.5">
+      {/* Main Navigation — Left Cobalt Rule Rail */}
+      <nav aria-label="Primary sidebar navigation" className="py-3 px-3 flex-1 min-h-0 overflow-y-auto">
+        {navSections.map((sec, idx) => (
+          <div key={sec.title} className={idx > 0 ? 'mt-4' : ''}>
             {!isCollapsed && (
-              <div className="px-2.5 py-1 text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+              <div className="px-2.5 mb-1 text-[12px] font-medium text-[#767D8C] dark:text-[#737D91]">
                 {sec.title}
               </div>
             )}
-            {sec.items.map((item) => {
-              const isActive = currentTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleNav(item.id)}
-                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
-                    isActive
-                      ? 'bg-blue-600 text-white font-semibold shadow-2xs'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800'
-                  }`}
-                  title={item.label}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className={isActive ? 'text-white' : ''}>{item.icon}</span>
-                    {!isCollapsed && <span className="truncate">{item.label}</span>}
-                  </div>
+            <div className="space-y-0.5">
+              {sec.items.map((item) => {
+                const isActive = currentTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNav(item.id)}
+                    className={`w-full h-8 flex items-center justify-between px-2.5 text-[13px] transition-colors duration-150 cursor-pointer border-l-2 rounded-r-md ${
+                      isActive
+                        ? 'border-[#1E4DD8] dark:border-[#5B8DEF] bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] font-medium'
+                        : 'border-transparent text-[#4D5361] dark:text-[#A6AFBE] font-normal hover:bg-[#ECEFF6] dark:hover:bg-[#192236] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
+                    }`}
+                    title={item.label}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-5 flex items-center justify-center shrink-0 ${
+                          isActive
+                            ? 'text-[#1E4DD8] dark:text-[#5B8DEF]'
+                            : 'text-[#767D8C] dark:text-[#737D91]'
+                        }`}
+                      >
+                        {item.icon}
+                      </span>
+                      {!isCollapsed && <span className="truncate">{item.label}</span>}
+                    </div>
 
-                  {!isCollapsed && (
-                    <>
-                      {item.count !== undefined && (
-                        <span
-                          className={`text-[11px] font-mono tabular-nums ${
-                            isActive ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'
-                          }`}
-                        >
-                          {item.count}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </button>
-              );
-            })}
+                    {!isCollapsed && item.count !== undefined && (
+                      <span className="text-[12px] font-mono tabular-nums text-[#767D8C] dark:text-[#737D91]">
+                        {item.count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         ))}
-      </div>
+      </nav>
 
-      {/* Bottom Footer Section */}
-      <div className="p-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1">
+      {/* Bottom Footer Actions */}
+      <div className="p-2.5 border-t border-[#DCE0EC] dark:border-[#222C42] space-y-0.5 shrink-0">
         {onOpenAddAccount && !isCollapsed && (
           <button
+            type="button"
             onClick={onOpenAddAccount}
-            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-900/40 transition cursor-pointer"
+            className="w-full h-8 flex items-center gap-2.5 px-3 mb-1.5 rounded-lg text-[13px] font-medium bg-[#1E4DD8] hover:bg-[#173EB3] text-white transition-colors duration-150 cursor-pointer"
           >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Connect Cloud Drive</span>
+            <span className="w-5 flex items-center justify-center shrink-0">
+              <UserPlus className="w-4 h-4 stroke-[1.5]" />
+            </span>
+            <span>Connect Gmail</span>
           </button>
         )}
 
         <button
+          type="button"
           onClick={() => handleNav('legal')}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+          className={`w-full h-8 flex items-center gap-2.5 px-2.5 text-[13px] border-l-2 rounded-r-md transition-colors duration-150 cursor-pointer ${
             currentTab === 'legal'
-              ? 'bg-blue-600 text-white font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'
+              ? 'border-[#1E4DD8] dark:border-[#5B8DEF] bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] font-medium'
+              : 'border-transparent text-[#4D5361] dark:text-[#A6AFBE] hover:bg-[#ECEFF6] dark:hover:bg-[#192236]'
           }`}
-          title="Legal & Privacy Disclosures"
+          title="Legal and privacy"
         >
-          <Scale className="w-4 h-4 shrink-0" />
-          {!isCollapsed && <span>Legal & Privacy</span>}
+          <span className="w-5 flex items-center justify-center shrink-0 text-[#767D8C] dark:text-[#737D91]">
+            <Scale className="w-4 h-4 stroke-[1.5]" />
+          </span>
+          {!isCollapsed && <span>Legal & privacy</span>}
         </button>
 
         <button
+          type="button"
           onClick={() => handleNav('help')}
-          className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer ${
+          className={`w-full h-8 flex items-center gap-2.5 px-2.5 text-[13px] border-l-2 rounded-r-md transition-colors duration-150 cursor-pointer ${
             currentTab === 'help'
-              ? 'bg-blue-600 text-white font-semibold'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800'
+              ? 'border-[#1E4DD8] dark:border-[#5B8DEF] bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] font-medium'
+              : 'border-transparent text-[#4D5361] dark:text-[#A6AFBE] hover:bg-[#ECEFF6] dark:hover:bg-[#192236]'
           }`}
-          title="Help & Documentation"
+          title="Help and documentation"
         >
-          <HelpCircle className="w-4 h-4 shrink-0" />
-          {!isCollapsed && <span>Help & Docs</span>}
+          <span className="w-5 flex items-center justify-center shrink-0 text-[#767D8C] dark:text-[#737D91]">
+            <HelpCircle className="w-4 h-4 stroke-[1.5]" />
+          </span>
+          {!isCollapsed && <span>Help & docs</span>}
         </button>
       </div>
     </aside>

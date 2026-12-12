@@ -73,7 +73,7 @@ const AuthenticatedDashboard: React.FC = () => {
     <div
       className={`min-h-screen h-dvh w-full overflow-hidden ${
         resolvedTheme === 'dark' ? 'dark' : ''
-      } bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors`}
+      } bg-[#F5F6FA] dark:bg-[#0B101B] text-[#16181D] dark:text-[#EEF0F4] flex flex-col font-sans transition-colors duration-150`}
     >
       {/* 1. Multi-Device Frame & Viewport Studio (triggered via 'M', Navbar, or Command Palette) */}
       {isMobilePreview && (

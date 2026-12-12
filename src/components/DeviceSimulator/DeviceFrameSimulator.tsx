@@ -18,7 +18,6 @@ import {
   Battery,
   Signal,
   Monitor,
-  Sparkles,
 } from 'lucide-react';
 import { useFileManager } from '../../context/FileManagerContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -185,10 +184,10 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
     return DEVICE_PRESETS.filter((d) => d.category === categoryFilter);
   }, [categoryFilter]);
 
-  // Handle ESC key to exit
+  // Handle ESC key to exit when no nested modal dialog is open
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !document.querySelector('.fixed.inset-0.z-50')) {
         onExit();
       }
     };
@@ -269,7 +268,6 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
           style={{
             width: `${dim.width * scale}px`,
             height: `${dim.height * scale}px`,
-            transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
           }}
           className="relative flex items-center justify-center shrink-0"
         >
@@ -281,10 +279,10 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
               transformOrigin: 'top center',
               borderRadius: showBezel ? `${device.borderRadius}px` : '16px',
             }}
-            className={`flex flex-col overflow-hidden bg-white dark:bg-slate-950 shadow-2xl relative transition-all duration-200 ${
+            className={`flex flex-col overflow-hidden bg-[#ffffff] dark:bg-[#0B101B] shadow-2xl relative ${
               showBezel
-                ? 'border-[10px] border-slate-850 dark:border-slate-800 ring-1 ring-white/10'
-                : 'border border-slate-700/80'
+                ? 'border-[10px] border-[#1f1f24] ring-1 ring-white/10'
+                : 'border border-[#2D3B56]'
             }`}
           >
             {/* Realistic Hardware Bezel Top Elements */}
@@ -337,70 +335,70 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-xl flex flex-col text-white select-none overflow-hidden animate-in fade-in duration-150">
-      {/* 1. Top Enterprise Device Switcher & Simulator Control Toolbar */}
-      <header className="h-16 px-4 sm:px-6 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-4 shrink-0 shadow-lg">
+    <div className="fixed inset-0 z-50 bg-[#0B101B] flex flex-col text-[#EEF0F4] select-none overflow-hidden animate-in fade-in duration-150">
+      {/* 1. Top Device Switcher & Studio Control Bar */}
+      <header className="h-14 px-4 sm:px-6 bg-[#0B101B] border-b border-[#222C42] flex items-center justify-between gap-4 shrink-0">
         {/* Left: Device Selection Pills */}
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-blue-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400">
-              <Sparkles className="w-4 h-4" />
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#121928] border border-[#222C42] flex items-center justify-center text-[#9DA7BB]">
+              <Monitor className="w-4 h-4 stroke-[1.5]" />
             </div>
             <div>
-              <span className="text-xs font-bold tracking-tight text-white block">
-                Device & Frame Studio
+              <span className="text-[13px] font-medium text-[#EEF0F4] block">
+                Viewport studio
               </span>
-              <span className="text-[10px] text-slate-400 font-mono hidden sm:block">
-                Multi-Viewport Simulation
+              <span className="text-[12px] text-[#9DA7BB] font-mono hidden sm:block">
+                Multi-device preview
               </span>
             </div>
           </div>
 
-          <div className="h-5 w-px bg-slate-800 hidden sm:block" />
+          <div className="h-5 w-px bg-[#222C42] hidden sm:block" />
 
           {/* Quick Category Tabs */}
-          <div className="hidden lg:flex items-center gap-1 bg-slate-800/80 p-0.5 rounded-xl border border-slate-700/60 text-xs font-medium">
+          <div className="hidden lg:flex items-center gap-1 bg-[#121928] p-0.5 rounded-lg border border-[#222C42] text-[12px] font-medium">
             <button
               onClick={() => setCategoryFilter('ALL')}
-              className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md transition-colors cursor-pointer ${
                 categoryFilter === 'ALL'
-                  ? 'bg-blue-600 text-white font-semibold shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#EEF0F4] text-[#16181D]'
+                  : 'text-[#9DA7BB] hover:text-[#EEF0F4]'
               }`}
             >
-              All Devices
+              All
             </button>
             <button
               onClick={() => setCategoryFilter('mobile')}
-              className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer ${
                 categoryFilter === 'mobile'
-                  ? 'bg-blue-600 text-white font-semibold shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#EEF0F4] text-[#16181D]'
+                  : 'text-[#9DA7BB] hover:text-[#EEF0F4]'
               }`}
             >
-              <Smartphone className="w-3.5 h-3.5" />
+              <Smartphone className="w-3.5 h-3.5 stroke-[1.5]" />
               <span>Phones</span>
             </button>
             <button
               onClick={() => setCategoryFilter('tablet')}
-              className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer ${
                 categoryFilter === 'tablet'
-                  ? 'bg-blue-600 text-white font-semibold shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#EEF0F4] text-[#16181D]'
+                  : 'text-[#9DA7BB] hover:text-[#EEF0F4]'
               }`}
             >
-              <Tablet className="w-3.5 h-3.5" />
+              <Tablet className="w-3.5 h-3.5 stroke-[1.5]" />
               <span>Tablets</span>
             </button>
             <button
               onClick={() => setCategoryFilter('desktop')}
-              className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md transition-colors flex items-center gap-1 cursor-pointer ${
                 categoryFilter === 'desktop'
-                  ? 'bg-blue-600 text-white font-semibold shadow-xs'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[#EEF0F4] text-[#16181D]'
+                  : 'text-[#9DA7BB] hover:text-[#EEF0F4]'
               }`}
             >
-              <Monitor className="w-3.5 h-3.5" />
+              <Monitor className="w-3.5 h-3.5 stroke-[1.5]" />
               <span>Desktop</span>
             </button>
           </div>
@@ -410,7 +408,7 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
             <select
               value={selectedDeviceId}
               onChange={(e) => setSelectedDeviceId(e.target.value)}
-              className="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-xl px-3 py-1.5 outline-none font-semibold focus:border-blue-500 cursor-pointer"
+              className="bg-[#121928] border border-[#222C42] text-[#EEF0F4] text-[12px] rounded-lg px-3 py-1.5 outline-none font-medium focus:border-[#1E4DD8] cursor-pointer"
             >
               {filteredPresets.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -426,15 +424,15 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
           {/* Dual Compare Mode Toggle */}
           <button
             onClick={() => setIsCompareMode(!isCompareMode)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12px] font-medium transition-colors cursor-pointer ${
               isCompareMode
-                ? 'bg-blue-600 border-blue-500 text-white shadow-xs'
-                : 'bg-slate-850 border-slate-700 text-slate-300 hover:bg-slate-800'
+                ? 'bg-[#1E4DD8] border-[#1E4DD8] text-white'
+                : 'bg-[#121928] border-[#222C42] text-[#9DA7BB] hover:text-[#EEF0F4]'
             }`}
-            title="Toggle Split-Screen Device Comparison"
+            title="Toggle split-screen comparison"
           >
-            <Split className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Compare 2 Frames</span>
+            <Split className="w-3.5 h-3.5 stroke-[1.5]" />
+            <span className="hidden sm:inline">Compare</span>
           </button>
 
           {/* Secondary Device Selector when in comparison mode */}
@@ -442,7 +440,7 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
             <select
               value={secondaryDeviceId}
               onChange={(e) => setSecondaryDeviceId(e.target.value)}
-              className="bg-slate-800 border border-blue-500 text-blue-200 text-xs rounded-xl px-2.5 py-1.5 outline-none font-semibold cursor-pointer animate-in fade-in duration-150"
+              className="bg-[#121928] border border-[#1E4DD8] text-[#EEF0F4] text-[12px] rounded-lg px-2.5 py-1.5 outline-none font-medium cursor-pointer animate-in fade-in duration-150"
             >
               {DEVICE_PRESETS.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -455,53 +453,53 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
           {/* Orientation Toggle */}
           <button
             onClick={() => setIsLandscape(!isLandscape)}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium transition cursor-pointer"
-            title="Rotate Device Orientation"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#121928] hover:bg-[#222C42] border border-[#222C42] text-[#9DA7BB] text-[12px] font-medium transition-colors cursor-pointer"
+            title="Rotate orientation"
           >
-            <RotateCw className="w-3.5 h-3.5" />
+            <RotateCw className="w-3.5 h-3.5 stroke-[1.5]" />
             <span className="hidden md:inline">{isLandscape ? 'Landscape' : 'Portrait'}</span>
           </button>
 
           {/* Bezel Toggle */}
           <button
             onClick={() => setShowBezel(!showBezel)}
-            className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs transition cursor-pointer ${
+            className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] transition-colors cursor-pointer ${
               showBezel
-                ? 'bg-slate-800 border-slate-600 text-slate-200'
-                : 'bg-slate-850 border-slate-700 text-slate-400 hover:text-slate-200'
+                ? 'bg-[#222C42] border-[#34343b] text-[#EEF0F4]'
+                : 'bg-[#121928] border-[#222C42] text-[#9DA7BB] hover:text-[#EEF0F4]'
             }`}
-            title="Toggle Realistic Device Bezel vs Borderless Window"
+            title="Toggle device bezel"
           >
-            <Sliders className="w-3.5 h-3.5" />
+            <Sliders className="w-3.5 h-3.5 stroke-[1.5]" />
             <span>Bezel</span>
           </button>
 
           {/* Zoom Controls */}
-          <div className="hidden md:flex items-center gap-1 bg-slate-850 border border-slate-700 rounded-xl px-2 py-1 text-xs">
+          <div className="hidden md:flex items-center gap-1 bg-[#121928] border border-[#222C42] rounded-lg px-2 py-1 text-[12px]">
             <button
               onClick={() => setZoomPercent((z) => Math.max(50, z - 10))}
-              className="p-1 text-slate-400 hover:text-white rounded transition cursor-pointer"
+              className="p-1 text-[#9DA7BB] hover:text-[#EEF0F4] rounded transition-colors cursor-pointer"
               title="Zoom out"
             >
-              <ZoomOut className="w-3.5 h-3.5" />
+              <ZoomOut className="w-3.5 h-3.5 stroke-[1.5]" />
             </button>
 
-            <span className="font-mono text-[11px] w-10 text-center font-semibold text-slate-300">
+            <span className="font-mono tabular-nums text-[12px] w-10 text-center font-medium text-[#EEF0F4]">
               {zoomPercent}%
             </span>
 
             <button
               onClick={() => setZoomPercent((z) => Math.min(125, z + 10))}
-              className="p-1 text-slate-400 hover:text-white rounded transition cursor-pointer"
+              className="p-1 text-[#9DA7BB] hover:text-[#EEF0F4] rounded transition-colors cursor-pointer"
               title="Zoom in"
             >
-              <ZoomIn className="w-3.5 h-3.5" />
+              <ZoomIn className="w-3.5 h-3.5 stroke-[1.5]" />
             </button>
 
             <button
               onClick={() => setZoomPercent(75)}
-              className="text-[10px] text-blue-400 hover:text-blue-300 ml-1 px-1 font-mono cursor-pointer"
-              title="Reset Zoom"
+              className="text-[12px] text-[#5B8DEF] hover:underline ml-1 px-1 font-mono cursor-pointer"
+              title="Reset zoom"
             >
               Reset
             </button>
@@ -512,11 +510,11 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={onExit}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-900/60 hover:border-rose-700 border border-slate-700 text-slate-200 hover:text-white text-xs font-semibold transition cursor-pointer"
-            title="Exit Frame Studio (Esc)"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#121928] hover:bg-[#2a1416] hover:border-[#5f2226] border border-[#222C42] text-[#EEF0F4] text-[12px] font-medium transition-colors cursor-pointer"
+            title="Exit studio (Esc)"
           >
-            <X className="w-4 h-4" />
-            <span className="hidden sm:inline">Exit Studio</span>
+            <X className="w-4 h-4 stroke-[1.5]" />
+            <span className="hidden sm:inline">Exit</span>
           </button>
         </div>
       </header>
@@ -526,7 +524,7 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
         {isCompareMode ? (
           <div className="flex flex-wrap items-center justify-center gap-8 md:gap-14">
             {renderDeviceCard(primaryDevice, primaryDim, 'Frame A')}
-            <div className="h-96 w-px bg-slate-800 hidden xl:block" />
+            <div className="h-96 w-px bg-[#222C42] hidden xl:block" />
             {renderDeviceCard(secondaryDevice, secondaryDim, 'Frame B')}
           </div>
         ) : (
@@ -535,9 +533,9 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
       </div>
 
       {/* 3. Bottom Quick Specs Footer */}
-      <footer className="h-9 bg-slate-900/90 border-t border-slate-800 px-6 flex items-center justify-between text-[11px] font-mono text-slate-400 shrink-0">
+      <footer className="h-9 bg-[#0B101B] border-t border-[#222C42] px-6 flex items-center justify-between text-[12px] font-mono text-[#9DA7BB] shrink-0">
         <div className="flex items-center gap-3">
-          <span className="text-slate-300 font-semibold">{primaryDevice.name}</span>
+          <span className="text-[#EEF0F4] font-medium">{primaryDevice.name}</span>
           <span>·</span>
           <span>{primaryDevice.description}</span>
         </div>
@@ -547,7 +545,7 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
           <span>·</span>
           <span>Ratio: {primaryDevice.ratio}</span>
           <span>·</span>
-          <span>Press ESC or 'M' to exit</span>
+          <span>Esc or M to exit</span>
         </div>
       </footer>
     </div>

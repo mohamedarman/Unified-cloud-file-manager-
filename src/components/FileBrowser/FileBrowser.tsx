@@ -23,14 +23,13 @@ import {
   Eye,
   SlidersHorizontal,
   CloudUpload,
-  Sparkles,
-  Cloud,
   Plus,
 } from 'lucide-react';
-import { useFileManager, SortOption, FilterOption } from '../../context/FileManagerContext';
-import { CloudFile, ProviderId, PROVIDERS, cacheKey } from '../../types';
+import { useFileManager, SortOption } from '../../context/FileManagerContext';
+import { CloudFile, cacheKey } from '../../types';
 import { FileItemCard } from './FileItemCard';
 import { FileItemRow } from './FileItemRow';
+import { EmptyDriveIllustration } from '../common/BrandGraphics';
 import { toast } from 'sonner';
 
 interface FileBrowserProps {
@@ -52,10 +51,9 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
   const {
     files,
     accounts,
-    resetAllData,
     activeAccountId,
+    setActiveAccountId,
     activeProvider,
-    setActiveProvider,
     currentTab,
     currentFolderId,
     navigateToFolder,
@@ -359,59 +357,60 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
-      className="flex-1 flex flex-col h-full overflow-hidden bg-slate-50/50 dark:bg-slate-950 transition-colors relative"
+      className="flex-1 flex flex-col h-full overflow-hidden bg-[#F5F6FA] dark:bg-[#0B101B] transition-colors duration-150 relative"
     >
       {/* Drag & Drop Visual Overlay */}
       {isDraggingOver && (
-        <div className="absolute inset-0 z-40 bg-blue-600/90 dark:bg-blue-900/90 backdrop-blur-md flex flex-col items-center justify-center text-white border-4 border-dashed border-white/60 m-3 rounded-3xl animate-in zoom-in-95 duration-150">
-          <div className="w-20 h-20 rounded-2xl bg-white/20 flex items-center justify-center mb-4 shadow-lg animate-bounce">
-            <CloudUpload className="w-10 h-10 text-white" />
+        <div className="absolute inset-0 z-40 bg-[#0B101B]/90 backdrop-blur-xs flex flex-col items-center justify-center text-[#EEF0F4] border-2 border-dashed border-[#5B8DEF] m-4 rounded-xl">
+          <div className="w-16 h-16 rounded-xl bg-[#121928] border border-[#222C42] flex items-center justify-center mb-4">
+            <CloudUpload className="w-8 h-8 stroke-[1.5] text-[#5B8DEF]" />
           </div>
-          <h3 className="text-xl font-bold tracking-tight">Drop files to upload</h3>
-          <p className="text-sm text-blue-100 mt-1.5 max-w-sm text-center">
-            Files will upload to{' '}
-            <strong>
+          <h3 className="font-display text-[18px] font-semibold">Drop files to upload</h3>
+          <p className="text-[13px] text-[#9DA7BB] mt-1 max-w-sm text-center">
+            Files upload to{' '}
+            <strong className="font-medium text-[#EEF0F4]">
               {activeAccountId === 'ALL'
                 ? accounts[0]?.badgeLabel || 'Active Drive'
                 : activeAccount?.badgeLabel}
             </strong>{' '}
-            {currentFolder ? `in folder "${currentFolder.name}"` : 'in Root directory'}
+            {currentFolder ? `in "${currentFolder.name}"` : 'in Drive root'}
           </p>
         </div>
       )}
 
       {/* Top Toolbar */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 transition-colors">
+      <div className="bg-[#FFFFFF] dark:bg-[#121928] border-b border-[#DCE0EC] dark:border-[#222C42] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 transition-colors duration-150">
         {/* Left: Breadcrumbs / Back navigation */}
-        <div className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300 font-medium">
+        <div className="flex items-center gap-1 text-[13px] text-[#5A606D] dark:text-[#9DA7BB] font-medium">
           {folderHistory.length > 0 && (
             <button
               onClick={navigateBack}
-              className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-600 dark:text-slate-300 mr-0.5 cursor-pointer transition"
-              title="Go back up"
+              className="p-1.5 hover:bg-[#ECEEF4] dark:hover:bg-[#182236] rounded-lg text-[#5A606D] dark:text-[#9DA7BB] mr-0.5 cursor-pointer transition-colors"
+              title="Go back"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4 stroke-[1.5]" />
             </button>
           )}
 
           <button
+            type="button"
             onClick={() => navigateToFolder(null)}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ${
-              !currentFolderId ? 'text-blue-600 dark:text-blue-400 font-semibold' : 'text-slate-600 dark:text-slate-300'
+            className={`flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-[#ECEEF4] dark:hover:bg-[#182236] transition-colors duration-150 cursor-pointer ${
+              !currentFolderId ? 'text-[#16181D] dark:text-[#EEF0F4] font-semibold' : 'text-[#5A606D] dark:text-[#9DA7BB]'
             }`}
           >
-            <Home className="w-3.5 h-3.5" />
+            <Home className="w-4 h-4 stroke-[1.5]" />
             <span>
               {activeAccountId === 'ALL'
-                ? 'All Clouds'
+                ? 'All Drives'
                 : activeAccount?.badgeLabel || 'Drive'}
             </span>
           </button>
 
           {currentFolder && (
             <>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              <span className="font-semibold text-slate-900 dark:text-white truncate max-w-[140px] sm:max-w-xs">
+              <ChevronRight className="w-3.5 h-3.5 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C]" />
+              <span className="font-medium text-[#16181D] dark:text-[#EEF0F4] truncate max-w-[140px] sm:max-w-xs">
                 {currentFolder.name}
               </span>
             </>
@@ -419,8 +418,8 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
 
           {searchQuery && (
             <>
-              <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              <span className="font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded-md border border-blue-200 dark:border-blue-800">
+              <ChevronRight className="w-3.5 h-3.5 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C]" />
+              <span className="font-medium text-[#1E4DD8] dark:text-[#5B8DEF] bg-[#EFF4FF] dark:bg-[#182236] px-2 py-0.5 rounded-md border border-[#DCE0EC] dark:border-[#222C42]">
                 "{searchQuery}"
               </span>
             </>
@@ -429,44 +428,45 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
 
         {/* Right: Actions & View Modes */}
         <div className="flex items-center gap-1.5 sm:gap-2">
-          {/* Provider Filter Segmented (Multi-Cloud) */}
-          <div className="hidden xl:flex items-center gap-0.5 bg-slate-100 dark:bg-slate-850 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
-            <button
-              onClick={() => setActiveProvider('ALL')}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition cursor-pointer ${
-                activeProvider === 'ALL'
-                  ? 'bg-white dark:bg-slate-750 text-slate-900 dark:text-white shadow-2xs font-semibold'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              All Providers
-            </button>
-            {(Object.keys(PROVIDERS) as ProviderId[]).map((pId) => {
-              const p = PROVIDERS[pId];
-              return (
+          {/* Quick Gmail Account Switcher when multiple Drives are linked */}
+          {accounts.length > 1 && (
+            <div className="hidden xl:flex items-center gap-0.5 bg-[#F5F6FA] dark:bg-[#0B101B] p-1 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] text-[12px]">
+              <button
+                type="button"
+                onClick={() => setActiveAccountId('ALL')}
+                className={`px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
+                  activeAccountId === 'ALL'
+                    ? 'bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42]'
+                    : 'text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
+                }`}
+              >
+                All ({accounts.length})
+              </button>
+              {accounts.slice(0, 3).map((acc) => (
                 <button
-                  key={pId}
-                  onClick={() => setActiveProvider(pId)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition flex items-center gap-1.5 cursor-pointer ${
-                    activeProvider === pId
-                      ? 'bg-white dark:bg-slate-750 text-slate-900 dark:text-white shadow-2xs font-semibold'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  type="button"
+                  key={acc.localId}
+                  onClick={() => setActiveAccountId(acc.localId)}
+                  className={`px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
+                    activeAccountId === acc.localId
+                      ? 'bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42]'
+                      : 'text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
                   }`}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: p.brandColor }} />
-                  <span>{p.shortName}</span>
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: acc.color }} />
+                  <span className="truncate max-w-[84px]">{acc.badgeLabel}</span>
                 </button>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
 
           {/* Sort Selector */}
-          <div className="flex items-center gap-1 text-xs">
-            <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+          <div className="flex items-center gap-1.5 text-[12px]">
+            <ArrowUpDown className="w-3.5 h-3.5 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 outline-none hover:bg-slate-50 dark:hover:bg-slate-750 cursor-pointer transition shadow-2xs"
+              className="bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg px-2.5 py-1.5 text-[12px] text-[#16181D] dark:text-[#EEF0F4] outline-none hover:bg-[#F5F6FA] dark:hover:bg-[#182236] cursor-pointer transition-colors"
             >
               <option value="date_desc">Newest first</option>
               <option value="date_asc">Oldest first</option>
@@ -480,190 +480,133 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           {/* Density Toggle Button */}
           <button
             onClick={toggleDensity}
-            className={`p-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition shadow-2xs cursor-pointer ${
-              density === 'compact' ? 'text-blue-600 dark:text-blue-400' : ''
+            className={`p-1.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#F5F6FA] dark:hover:bg-[#182236] transition-colors cursor-pointer ${
+              density === 'compact' ? 'text-[#1E4DD8] dark:text-[#5B8DEF]' : 'text-[#5A606D] dark:text-[#9DA7BB]'
             }`}
-            title={`Density: ${density} (Click to toggle)`}
+            title={`Density: ${density}`}
           >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <SlidersHorizontal className="w-4 h-4 stroke-[1.5]" />
           </button>
 
           {/* Grid / List Switch */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-850 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+          <div className="flex items-center bg-[#F5F6FA] dark:bg-[#0B101B] p-1 rounded-lg border border-[#DCE0EC] dark:border-[#222C42]">
             <button
               onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-lg transition cursor-pointer ${
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                 viewMode === 'grid'
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42]'
+                  : 'text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
               }`}
-              title="Grid View"
+              title="Grid view"
             >
-              <LayoutGrid className="w-3.5 h-3.5" />
+              <LayoutGrid className="w-3.5 h-3.5 stroke-[1.5]" />
             </button>
             <button
               onClick={() => setViewMode('list')}
-              className={`p-1.5 rounded-lg transition cursor-pointer ${
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
                 viewMode === 'list'
-                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-400 shadow-2xs'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42]'
+                  : 'text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
               }`}
-              title="List View"
+              title="List view"
             >
-              <List className="w-3.5 h-3.5" />
+              <List className="w-3.5 h-3.5 stroke-[1.5]" />
             </button>
           </div>
 
           {/* New Folder & Upload */}
           <button
             onClick={onOpenNewFolder}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer shadow-2xs"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#F5F6FA] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] text-[12px] font-medium transition-colors cursor-pointer"
           >
-            <FolderPlus className="w-3.5 h-3.5 text-amber-500" />
+            <FolderPlus className="w-3.5 h-3.5 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
             <span className="hidden md:inline">Folder</span>
           </button>
 
           <button
             onClick={onOpenUpload}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium shadow-xs transition cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-[#FFFFFF] dark:text-[#0B101B] text-[12px] font-medium transition-colors cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5" />
+            <Upload className="w-3.5 h-3.5 stroke-[1.75]" />
             <span>Upload</span>
           </button>
         </div>
       </div>
 
-      {/* Quick Filter Bar with Zero-Pill count styling */}
-      <div className="bg-white/95 dark:bg-slate-900/95 border-b border-slate-200/90 dark:border-slate-800 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 overflow-x-auto shadow-2xs transition-colors">
+      {/* Quick Filter Bar */}
+      <div className="bg-[#FFFFFF] dark:bg-[#121928] border-b border-[#DCE0EC] dark:border-[#222C42] px-4 sm:px-6 py-2 flex items-center justify-between gap-2 overflow-x-auto transition-colors duration-150">
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider hidden sm:flex items-center gap-1 mr-1">
-            <Filter className="w-3 h-3 text-slate-400" />
-            <span>Filter:</span>
+          <span className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] hidden sm:flex items-center gap-1.5 mr-2">
+            <Filter className="w-3.5 h-3.5 stroke-[1.5]" />
+            <span>Type</span>
           </span>
 
-          {/* 1. All */}
-          <button
-            onClick={() => setFilterOption('all')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer shrink-0 ${
-              filterOption === 'all'
-                ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
-            }`}
-          >
-            <Layers className={`w-3.5 h-3.5 ${filterOption === 'all' ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
-            <span>All</span>
-            <span className={`text-[11px] font-mono tabular-nums ${filterOption === 'all' ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'}`}>
-              ({categoryCounts.all})
-            </span>
-          </button>
-
-          {/* 2. Documents */}
-          <button
-            onClick={() => setFilterOption(filterOption === 'documents' ? 'all' : 'documents')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer shrink-0 ${
-              filterOption === 'documents'
-                ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
-            }`}
-          >
-            <FileText className={`w-3.5 h-3.5 ${filterOption === 'documents' ? 'text-white' : 'text-blue-600 dark:text-blue-400'}`} />
-            <span>Documents</span>
-            <span className={`text-[11px] font-mono tabular-nums ${filterOption === 'documents' ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'}`}>
-              ({categoryCounts.documents})
-            </span>
-          </button>
-
-          {/* 3. Images */}
-          <button
-            onClick={() => setFilterOption(filterOption === 'images' ? 'all' : 'images')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer shrink-0 ${
-              filterOption === 'images'
-                ? 'bg-rose-600 text-white shadow-xs font-semibold'
-                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
-            }`}
-          >
-            <ImageIcon className={`w-3.5 h-3.5 ${filterOption === 'images' ? 'text-white' : 'text-rose-500'}`} />
-            <span>Images</span>
-            <span className={`text-[11px] font-mono tabular-nums ${filterOption === 'images' ? 'text-rose-100' : 'text-slate-400 dark:text-slate-500'}`}>
-              ({categoryCounts.images})
-            </span>
-          </button>
-
-          {/* 4. Videos */}
-          <button
-            onClick={() => setFilterOption(filterOption === 'videos' ? 'all' : 'videos')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer shrink-0 ${
-              filterOption === 'videos'
-                ? 'bg-purple-600 text-white shadow-xs font-semibold'
-                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
-            }`}
-          >
-            <Video className={`w-3.5 h-3.5 ${filterOption === 'videos' ? 'text-white' : 'text-purple-600 dark:text-purple-400'}`} />
-            <span>Videos</span>
-            <span className={`text-[11px] font-mono tabular-nums ${filterOption === 'videos' ? 'text-purple-100' : 'text-slate-400 dark:text-slate-500'}`}>
-              ({categoryCounts.videos})
-            </span>
-          </button>
-
-          {/* 5. Audio */}
-          <button
-            onClick={() => setFilterOption(filterOption === 'audio' ? 'all' : 'audio')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer shrink-0 ${
-              filterOption === 'audio'
-                ? 'bg-amber-600 text-white shadow-xs font-semibold'
-                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
-            }`}
-          >
-            <Music className={`w-3.5 h-3.5 ${filterOption === 'audio' ? 'text-white' : 'text-amber-500'}`} />
-            <span>Audio</span>
-            <span className={`text-[11px] font-mono tabular-nums ${filterOption === 'audio' ? 'text-amber-100' : 'text-slate-400 dark:text-slate-500'}`}>
-              ({categoryCounts.audio})
-            </span>
-          </button>
-
-          {/* 6. Folders */}
-          <button
-            onClick={() => setFilterOption(filterOption === 'folders' ? 'all' : 'folders')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition cursor-pointer shrink-0 ${
-              filterOption === 'folders'
-                ? 'bg-slate-800 dark:bg-slate-700 text-white shadow-xs font-semibold'
-                : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-300'
-            }`}
-          >
-            <Folder className={`w-3.5 h-3.5 ${filterOption === 'folders' ? 'text-white' : 'text-amber-500'}`} />
-            <span>Folders</span>
-            <span className={`text-[11px] font-mono tabular-nums ${filterOption === 'folders' ? 'text-slate-200' : 'text-slate-400 dark:text-slate-500'}`}>
-              ({categoryCounts.folders})
-            </span>
-          </button>
+          {[
+            { id: 'all', label: 'All', count: categoryCounts.all, icon: Layers },
+            { id: 'documents', label: 'Documents', count: categoryCounts.documents, icon: FileText },
+            { id: 'images', label: 'Images', count: categoryCounts.images, icon: ImageIcon },
+            { id: 'videos', label: 'Videos', count: categoryCounts.videos, icon: Video },
+            { id: 'audio', label: 'Audio', count: categoryCounts.audio, icon: Music },
+            { id: 'folders', label: 'Folders', count: categoryCounts.folders, icon: Folder },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = filterOption === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() =>
+                  setFilterOption(
+                    item.id === 'all' ? 'all' : active ? 'all' : (item.id as typeof filterOption)
+                  )
+                }
+                className={`h-8 flex items-center gap-1.5 px-3 rounded-lg text-[13px] transition-colors duration-150 cursor-pointer shrink-0 ${
+                  active
+                    ? 'bg-[#1E4DD8] dark:bg-[#5B8DEF] text-white dark:text-[#0B101B] font-medium'
+                    : 'bg-[#F5F6FA] dark:bg-[#182236] hover:bg-[#ECEEF4] dark:hover:bg-[#1F2C45] text-[#5A606D] dark:text-[#9DA7BB]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 stroke-[1.5]" />
+                <span>{item.label}</span>
+                <span
+                  className={`text-[12px] font-mono tabular-nums ${
+                    active ? 'opacity-85' : 'text-[#8E95A2] dark:text-[#7D879C]'
+                  }`}
+                >
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {/* Clear Filter button if active */}
         {filterOption !== 'all' && (
           <button
+            type="button"
             onClick={() => setFilterOption('all')}
-            className="text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 font-medium"
+            className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] flex items-center gap-1 px-2.5 py-1 rounded-lg hover:bg-[#F5F6FA] dark:hover:bg-[#182236] transition-colors duration-150 shrink-0 font-medium cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
-            <span>Reset filter</span>
+            <X className="w-3.5 h-3.5 stroke-[1.5]" />
+            <span>Reset</span>
           </button>
         )}
       </div>
 
       {/* Floating Batch Selection Dock */}
       {selectedFileKeys.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-slate-900/95 dark:bg-slate-800/95 backdrop-blur-md text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-slate-700/80 flex items-center gap-3.5 animate-in slide-in-from-bottom-3 duration-200">
-          <div className="flex items-center gap-2 text-xs">
-            <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
-            <span className="font-semibold font-mono tabular-nums">{selectedFileKeys.size} selected</span>
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-[#0B101B] text-[#EEF0F4] px-4 py-2.5 rounded-xl shadow-[0_18px_40px_rgba(6,10,20,0.45)] border border-[#222C42] flex items-center gap-3.5 animate-in slide-in-from-bottom-3 duration-200">
+          <div className="flex items-center gap-2 text-[12px]">
+            <span className="w-2 h-2 rounded-full bg-[#5B8DEF]" />
+            <span className="font-medium font-mono tabular-nums">{selectedFileKeys.size} selected</span>
           </div>
 
-          <div className="h-4 w-px bg-slate-700" />
+          <div className="h-4 w-px bg-[#222C42]" />
 
           <div className="flex items-center gap-1.5">
             <button
               onClick={handleToggleSelectAll}
-              className="px-2.5 py-1 text-xs text-slate-300 hover:text-white hover:bg-slate-800/80 dark:hover:bg-slate-700/80 rounded-lg transition font-medium cursor-pointer"
+              className="px-2.5 py-1 text-[12px] text-[#9DA7BB] hover:text-[#EEF0F4] hover:bg-[#182236] rounded-md transition-colors font-medium cursor-pointer"
             >
               {isAllSelected ? 'Deselect all' : 'Select all'}
             </button>
@@ -675,10 +618,10 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                   const found = displayedFiles.find((f) => cacheKey(f.ref) === selectedKey);
                   if (found) onOpenQuickLook(found);
                 }}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium border border-slate-600 transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#121928] hover:bg-[#182236] text-[#EEF0F4] text-[12px] font-medium border border-[#222C42] transition-colors cursor-pointer"
                 title="Preview file (Space)"
               >
-                <Eye className="w-3.5 h-3.5" />
+                <Eye className="w-3.5 h-3.5 stroke-[1.5]" />
                 <span>Quick Look</span>
               </button>
             )}
@@ -692,9 +635,9 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                 clearSelection();
                 toast.success(`Downloading ${selected.length} file(s)`);
               }}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium shadow-xs transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#1E4DD8] hover:bg-[#1940B5] text-white text-[12px] font-medium transition-colors cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5 stroke-[1.5]" />
               <span>Download</span>
             </button>
 
@@ -705,18 +648,18 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                 clearSelection();
                 toast.success(`Moved ${selected.length} file(s) to trash`);
               }}
-              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-medium shadow-xs transition cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[12px] font-medium transition-colors cursor-pointer"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />
               <span>Trash</span>
             </button>
 
             <button
               onClick={clearSelection}
-              className="p-1 text-slate-400 hover:text-white rounded-lg transition cursor-pointer ml-1"
+              className="p-1 text-[#9DA7BB] hover:text-[#EEF0F4] rounded-md transition-colors cursor-pointer ml-1"
               title="Clear selection"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4 stroke-[1.5]" />
             </button>
           </div>
         </div>
@@ -725,67 +668,58 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
       {/* Main Files View */}
       <div className={`flex-1 overflow-y-auto pb-28 sm:pb-28 ${density === 'compact' ? 'p-2 sm:p-3' : 'p-3 sm:p-4'}`}>
         {accounts.length === 0 ? (
-          <div className="h-72 flex flex-col items-center justify-center text-slate-400 text-center px-4">
-            <div className="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-500 mb-3">
-              <Cloud className="w-7 h-7" />
-            </div>
-            <p className="font-semibold text-slate-800 dark:text-slate-100 text-base">
-              No Cloud Accounts Connected
+          <div className="h-80 flex flex-col items-center justify-center text-[#5A606D] dark:text-[#9DA7BB] text-center px-4">
+            <EmptyDriveIllustration className="w-48 h-36 mb-2 text-[#5A606D] dark:text-[#9DA7BB]" />
+            <p className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-base">
+              No Gmail Drive accounts connected
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm leading-relaxed">
-              Link your Google Drive, Microsoft OneDrive, Dropbox, or Box accounts to browse, search, and manage files securely across clouds.
+            <p className="text-[13px] text-[#5A606D] dark:text-[#9DA7BB] mt-1 max-w-sm leading-relaxed">
+              Connect one or more Gmail Google Drive accounts to browse folders, preview media, and manage files together.
             </p>
             <div className="flex flex-wrap gap-2.5 mt-4 justify-center">
               {onOpenAddAccount && (
                 <button
                   type="button"
                   onClick={onOpenAddAccount}
-                  className="flex items-center gap-1.5 px-4 py-2 text-xs bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition font-medium cursor-pointer shadow-sm"
+                  className="flex items-center gap-1.5 px-4 py-2 text-[13px] bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-[#FFFFFF] dark:text-[#0B101B] rounded-lg transition-colors font-medium cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Connect Cloud Account</span>
+                  <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
+                  <span>Connect Gmail Drive</span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={resetAllData}
-                className="flex items-center gap-1.5 px-3.5 py-2 text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl transition font-medium cursor-pointer border border-slate-200 dark:border-slate-700"
-              >
-                <span>Load Sample Workspace</span>
-              </button>
             </div>
           </div>
         ) : displayedFiles.length === 0 ? (
-          <div className="h-64 flex flex-col items-center justify-center text-slate-400 text-center">
-            <FileQuestion className="w-12 h-12 text-slate-300 dark:text-slate-600 mb-2" />
-            <p className="font-semibold text-slate-700 dark:text-slate-200 text-sm">
+          <div className="h-64 flex flex-col items-center justify-center text-[#5A606D] dark:text-[#9DA7BB] text-center">
+            <FileQuestion className="w-10 h-10 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C] mb-2.5" />
+            <p className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-sm">
               {filterOption !== 'all' ? `No ${filterOption} found` : 'No files in view'}
             </p>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-sm">
+            <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1 max-w-sm">
               {searchQuery
-                ? 'No matching files found across connected cloud accounts.'
+                ? 'No matching files found across connected accounts.'
                 : filterOption !== 'all'
-                ? `There are no ${filterOption} in this view. Try selecting "All" or uploading a file.`
+                ? `There are no ${filterOption} in this view. Try selecting All or uploading a file.`
                 : currentTab === 'trash'
                 ? 'Trash is empty.'
                 : currentTab === 'starred'
                 ? 'No starred files yet.'
-                : 'This folder is empty. Drag and drop files here, or use the Upload button.'}
+                : 'This folder is empty. Drag and drop files here, or use Upload.'}
             </p>
             {filterOption !== 'all' ? (
               <button
                 onClick={() => setFilterOption('all')}
-                className="mt-3 px-3 py-1.5 text-xs bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-750 text-slate-700 dark:text-slate-200 rounded-xl transition font-medium cursor-pointer"
+                className="mt-3 px-3.5 py-1.5 text-[12px] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg transition-colors font-medium cursor-pointer"
               >
-                Show All Files
+                Show all files
               </button>
             ) : (
               <button
                 onClick={onOpenUpload}
-                className="mt-3 flex items-center gap-1.5 px-3.5 py-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition font-medium cursor-pointer shadow-xs"
+                className="mt-3 flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-[#FFFFFF] dark:text-[#0B101B] rounded-lg transition-colors font-medium cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Upload First File</span>
+                <Upload className="w-3.5 h-3.5 stroke-[1.75]" />
+                <span>Upload first file</span>
               </button>
             )}
           </div>
@@ -807,23 +741,24 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             ))}
           </div>
         ) : (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs transition-colors">
+          <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] overflow-hidden transition-colors duration-150">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  <th className="w-10 px-3 py-2 text-center">
+                <tr className="bg-[#F5F6FA] dark:bg-[#0B101B] border-b border-[#DCE0EC] dark:border-[#222C42] text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB]">
+                  <th className="w-10 px-3 py-2.5 text-center">
                     <input
                       type="checkbox"
                       checked={isAllSelected}
                       onChange={handleToggleSelectAll}
-                      className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                      aria-label="Select all files"
+                      className="w-4 h-4 rounded accent-[#1E4DD8] cursor-pointer"
                     />
                   </th>
-                  <th className="px-3 py-2">Name</th>
-                  <th className="px-3 py-2">Cloud Account</th>
-                  <th className="px-3 py-2 hidden sm:table-cell">Last Modified</th>
-                  <th className="px-3 py-2 hidden md:table-cell">Size</th>
-                  <th className="px-3 py-2 text-right">Actions</th>
+                  <th className="px-3 py-2.5 font-medium">Name</th>
+                  <th className="px-3 py-2.5 font-medium">Gmail Drive</th>
+                  <th className="px-3 py-2.5 font-medium hidden sm:table-cell">Last modified</th>
+                  <th className="px-3 py-2.5 font-medium hidden md:table-cell">Size</th>
+                  <th className="px-3 py-2.5 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>

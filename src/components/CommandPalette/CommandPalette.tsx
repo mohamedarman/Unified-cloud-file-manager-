@@ -23,12 +23,12 @@ import {
   Settings,
   Scale,
   ArrowRight,
-  Sparkles,
   ExternalLink,
   Keyboard,
   X,
 } from 'lucide-react';
 import { useFileManager } from '../../context/FileManagerContext';
+import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { CloudFile, PROVIDERS, ProviderId, cacheKey } from '../../types';
 import { humanReadableBytes, formatDate } from '../../utils/formatters';
@@ -74,6 +74,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     navigateToFolder,
   } = useFileManager();
 
+  const { isAdmin } = useAuth();
   const { themeMode, setThemeMode, resolvedTheme } = useTheme();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -111,8 +112,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'action-upload',
         category: 'Actions',
         title: 'Upload files',
-        subtitle: 'Upload local files to active cloud drive',
-        icon: <Upload className="w-4 h-4 text-blue-500" />,
+        subtitle: 'Upload local files to active Drive',
+        icon: <Upload className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: '⌘U',
         action: () => {
           onClose();
@@ -123,8 +124,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: 'action-new-folder',
         category: 'Actions',
         title: 'New folder',
-        subtitle: 'Create a new directory in current location',
-        icon: <FolderPlus className="w-4 h-4 text-amber-500" />,
+        subtitle: 'Create a directory in current folder',
+        icon: <FolderPlus className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: '⌘⇧N',
         action: () => {
           onClose();
@@ -134,22 +135,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'action-sync-all',
         category: 'Actions',
-        title: 'Sync all cloud accounts',
-        subtitle: 'Trigger background synchronization across all providers',
-        icon: <RefreshCw className="w-4 h-4 text-emerald-500" />,
+        title: 'Sync all Drive accounts',
+        subtitle: 'Synchronize linked Gmail Drives',
+        icon: <RefreshCw className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: '⌘R',
         action: () => {
           onClose();
           syncAllAccounts();
-          toast.success('Sync triggered for all authorized cloud accounts');
+          toast.success('Sync triggered for all connected Gmail Drive accounts');
         },
       },
       {
         id: 'nav-dashboard',
         category: 'Navigation',
-        title: 'Multi-Cloud Dashboard',
-        subtitle: 'Multi-cloud storage overview, connected accounts, and quotas',
-        icon: <Cloud className="w-4 h-4 text-blue-500" />,
+        title: 'Overview',
+        subtitle: 'Google Drive workspace overview and quotas',
+        icon: <Cloud className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: 'G D',
         action: () => {
           onClose();
@@ -159,9 +160,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'nav-files',
         category: 'Navigation',
-        title: 'Cloud Storage Files',
-        subtitle: 'Explore cloud files, uploads and folder tree',
-        icon: <Folder className="w-4 h-4 text-blue-500" />,
+        title: 'All Drive files',
+        subtitle: 'Browse folders and files',
+        icon: <Folder className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: 'G F',
         action: () => {
           onClose();
@@ -171,9 +172,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'nav-gallery',
         category: 'Navigation',
-        title: 'Media Gallery',
-        subtitle: 'High-res photos, videos, and visual assets',
-        icon: <ImageIcon className="w-4 h-4 text-rose-500" />,
+        title: 'Media gallery',
+        subtitle: 'Photos and videos across connected Drives',
+        icon: <ImageIcon className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: 'G G',
         action: () => {
           onClose();
@@ -183,9 +184,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'nav-quotas',
         category: 'Navigation',
-        title: 'Storage & Quota Governor',
-        subtitle: 'Interactive charts and capacity breakdown',
-        icon: <HardDrive className="w-4 h-4 text-indigo-500" />,
+        title: 'Drive quotas',
+        subtitle: 'Per-Gmail storage breakdown',
+        icon: <HardDrive className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: 'G Q',
         action: () => {
           onClose();
@@ -195,21 +196,36 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'nav-accounts',
         category: 'Navigation',
-        title: 'Accounts Center',
-        subtitle: 'Manage connected Google, Microsoft, Dropbox & Box accounts',
-        icon: <Cloud className="w-4 h-4 text-sky-500" />,
+        title: 'Connected Drives',
+        subtitle: 'Manage Gmail Google Drive accounts',
+        icon: <Cloud className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: 'G A',
         action: () => {
           onClose();
           setCurrentTab('accounts');
         },
       },
+      ...(isAdmin
+        ? [
+            {
+              id: 'nav-admin',
+              category: 'System' as const,
+              title: 'Admin console',
+              subtitle: 'Verified sole administrator security overview',
+              icon: <Shield className="w-4 h-4 stroke-[1.5] text-[#16a34a] dark:text-[#4cc38a]" />,
+              action: () => {
+                onClose();
+                setCurrentTab('admin');
+              },
+            },
+          ]
+        : []),
       {
         id: 'nav-settings',
         category: 'Navigation',
         title: 'Settings',
-        subtitle: 'Preferences, themes, bandwidth and storage limits',
-        icon: <Settings className="w-4 h-4 text-slate-500" />,
+        subtitle: 'Theme, preferences, and local cache',
+        icon: <Settings className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: 'G S',
         action: () => {
           onClose();
@@ -219,9 +235,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'nav-security',
         category: 'Navigation',
-        title: 'Security & Audit Log',
-        subtitle: 'Immutable record of cloud file transfers and access events',
-        icon: <Shield className="w-4 h-4 text-emerald-500" />,
+        title: 'Security & audit log',
+        subtitle: 'Redacted OAuth and file transfer audit trail',
+        icon: <Shield className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         action: () => {
           onClose();
           setCurrentTab('security');
@@ -230,21 +246,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'theme-sun',
         category: 'System',
-        title: 'Switch to Sun (Light) Theme',
-        subtitle: 'High-contrast bright daylight theme',
-        icon: <Sun className="w-4 h-4 text-amber-500" />,
+        title: 'Switch to light theme',
+        subtitle: 'Daylight neutral graphite surface',
+        icon: <Sun className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         action: () => {
           onClose();
           setThemeMode('light');
-          toast.success('Theme updated: Sun (Light)');
+          toast.success('Theme updated: Light');
         },
       },
       {
         id: 'theme-dark',
         category: 'System',
-        title: 'Switch to Dark Theme',
-        subtitle: 'Deep slate dark color palette',
-        icon: <Moon className="w-4 h-4 text-indigo-400" />,
+        title: 'Switch to dark theme',
+        subtitle: 'Low-glare graphite surface',
+        icon: <Moon className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         action: () => {
           onClose();
           setThemeMode('dark');
@@ -254,21 +270,21 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'theme-system',
         category: 'System',
-        title: 'Switch to System Theme',
-        subtitle: 'Sync automatically with OS dark/light mode',
-        icon: <Monitor className="w-4 h-4 text-slate-400" />,
+        title: 'Switch to system theme',
+        subtitle: 'Follow OS light or dark appearance',
+        icon: <Monitor className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         action: () => {
           onClose();
           setThemeMode('system');
-          toast.success('Theme updated: System Default');
+          toast.success('Theme updated: System default');
         },
       },
       {
         id: 'view-grid',
         category: 'System',
-        title: 'Switch to Grid View',
-        subtitle: 'Card preview layout with thumbnail inspection',
-        icon: <LayoutGrid className="w-4 h-4 text-slate-500" />,
+        title: 'Switch to grid view',
+        subtitle: 'Card layout with thumbnail previews',
+        icon: <LayoutGrid className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: '1',
         action: () => {
           onClose();
@@ -278,9 +294,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'view-list',
         category: 'System',
-        title: 'Switch to List View',
-        subtitle: 'Dense tabular grid with dates and sizes',
-        icon: <List className="w-4 h-4 text-slate-500" />,
+        title: 'Switch to list view',
+        subtitle: 'Compact rows with dates and sizes',
+        icon: <List className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: '2',
         action: () => {
           onClose();
@@ -290,9 +306,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'shortcuts-modal',
         category: 'System',
-        title: 'Keyboard Shortcuts Legend',
-        subtitle: 'View full list of keyboard commands',
-        icon: <Keyboard className="w-4 h-4 text-purple-500" />,
+        title: 'Keyboard shortcuts',
+        subtitle: 'View available keyboard commands',
+        icon: <Keyboard className="w-4 h-4 stroke-[1.5] text-[#737373] dark:text-[#85858b]" />,
         shortcut: '?',
         action: () => {
           onClose();
@@ -317,14 +333,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: 'acc-all',
         category: 'Accounts',
-        title: 'All Connected Clouds',
-        subtitle: `Aggregated view across ${accounts.length} authorized accounts`,
-        icon: <Cloud className="w-4 h-4 text-blue-500" />,
+        title: 'All Drive accounts',
+        subtitle: `Combined view across ${accounts.length} connected accounts`,
+        icon: <Cloud className="w-4 h-4 stroke-[1.5] text-[#1E4DD8] dark:text-[#5B8DEF]" />,
         action: () => {
           onClose();
           setActiveAccountId('ALL');
           setCurrentTab('files');
-          toast.success('Switched scope to All Cloud Accounts');
+          toast.success('Switched scope to all Drive accounts');
         },
       },
     ];
@@ -335,7 +351,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: `acc-${acc.localId}`,
         category: 'Accounts',
         title: acc.badgeLabel,
-        subtitle: `${p?.name || 'Cloud'} · ${acc.displayEmail}`,
+        subtitle: `${p?.name || 'Cloud'} — ${acc.displayEmail}`,
         icon: (
           <span
             className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -440,17 +456,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-start justify-center pt-16 sm:pt-24 px-4 bg-[#0B101B]/45 dark:bg-[#060913]/75 backdrop-blur-sm animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[82vh] transition-colors"
+        className="w-full max-w-2xl bg-[#FFFFFF] dark:bg-[#121928] rounded-xl shadow-[0_24px_48px_rgba(11,16,27,0.2)] dark:shadow-[0_24px_48px_rgba(6,10,20,0.6)] border border-[#DCE0EC] dark:border-[#222C42] overflow-hidden flex flex-col max-h-[82vh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
         {/* Search Input Bar */}
-        <div className="flex items-center px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 gap-3">
-          <Search className="w-5 h-5 text-slate-400 shrink-0" />
+        <div className="flex items-center px-4 py-3.5 border-b border-[#ECEEF4] dark:border-[#222C42] gap-3">
+          <Search className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB] shrink-0" />
           <input
             ref={inputRef}
             type="text"
@@ -459,19 +475,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               setQuery(e.target.value);
               setSelectedIndex(0);
             }}
-            placeholder="Type a command or search all files, accounts, and views..."
-            className="flex-1 bg-transparent text-sm sm:text-base text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none"
+            placeholder="Search files, accounts, or commands..."
+            className="flex-1 bg-transparent text-sm text-[#16181D] dark:text-[#EEF0F4] placeholder:text-[#8E95A2] dark:placeholder:text-[#7D879C] outline-none"
           />
           {query ? (
             <button
               onClick={() => setQuery('')}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="p-1 rounded-md text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4 stroke-[1.5]" />
             </button>
           ) : (
-            <kbd className="text-[11px] font-mono px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-              ESC
+            <kbd className="text-[12px] font-mono px-2 py-0.5 rounded border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] text-[#5A606D] dark:text-[#9DA7BB]">
+              esc
             </kbd>
           )}
         </div>
@@ -479,13 +495,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         {/* Results List */}
         <div ref={listRef} className="flex-1 overflow-y-auto p-2 space-y-4">
           {combinedItems.length === 0 ? (
-            <div className="py-12 text-center text-slate-400">
-              <Command className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-600" />
-              <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <div className="py-12 text-center text-[#5A606D] dark:text-[#9DA7BB]">
+              <Command className="w-7 h-7 stroke-[1.5] mx-auto mb-2.5 text-[#8E95A2] dark:text-[#7D879C]" />
+              <p className="font-display text-sm font-semibold text-[#16181D] dark:text-[#EEF0F4]">
                 No commands or files match "{query}"
               </p>
-              <p className="text-xs text-slate-400 mt-1">
-                Try searching for a file name, cloud provider, or action like "upload" or "theme".
+              <p className="text-xs text-[#5A606D] dark:text-[#9DA7BB] mt-1">
+                Try searching by file name, Gmail account, or an action like upload or theme.
               </p>
             </div>
           ) : (
@@ -493,7 +509,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               {/* Files section */}
               {matchingFiles.length > 0 && (
                 <div>
-                  <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <div className="px-3 py-1.5 text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB]">
                     Files ({matchingFiles.length})
                   </div>
                   <div className="space-y-0.5">
@@ -519,49 +535,45 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                             }
                           }}
                           onMouseEnter={() => setSelectedIndex(idx)}
-                          className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer text-xs transition ${
+                          className={`flex items-center justify-between px-3 py-2.5 rounded-lg cursor-pointer text-[13px] transition-colors ${
                             isSelected
-                              ? 'bg-blue-600 text-white'
-                              : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
+                              ? 'bg-[#1E4DD8] dark:bg-[#5B8DEF] text-[#FFFFFF] dark:text-[#0B101B]'
+                              : 'hover:bg-[#F5F6FA] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4]'
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div
-                              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                              className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
                                 isSelected
-                                  ? 'bg-blue-500/40 text-white'
-                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                  ? 'bg-[#FFFFFF]/15 dark:bg-[#0B101B]/15 text-[#FFFFFF] dark:text-[#0B101B]'
+                                  : 'bg-[#F5F6FA] dark:bg-[#0B101B] text-[#5A606D] dark:text-[#9DA7BB]'
                               }`}
                             >
                               {file.isFolder ? (
-                                <Folder className="w-4 h-4 text-amber-500" />
+                                <Folder className="w-4 h-4 stroke-[1.5]" />
                               ) : file.mimeType.startsWith('image/') ? (
-                                <ImageIcon className="w-4 h-4 text-rose-500" />
+                                <ImageIcon className="w-4 h-4 stroke-[1.5]" />
                               ) : file.mimeType.startsWith('video/') ? (
-                                <Video className="w-4 h-4 text-purple-500" />
+                                <Video className="w-4 h-4 stroke-[1.5]" />
                               ) : (
-                                <FileText className="w-4 h-4 text-blue-500" />
+                                <FileText className="w-4 h-4 stroke-[1.5]" />
                               )}
                             </div>
                             <div className="min-w-0">
                               <p className="font-medium truncate">{file.name}</p>
                               <div
-                                className={`flex items-center gap-1.5 text-[11px] truncate ${
+                                className={`flex items-center gap-2 text-[12px] truncate ${
                                   isSelected
-                                    ? 'text-blue-100'
-                                    : 'text-slate-400 dark:text-slate-500'
+                                    ? 'text-[#DBEAFE] dark:text-[#121928]'
+                                    : 'text-[#5A606D] dark:text-[#9DA7BB]'
                                 }`}
                               >
-                                <span>{acc?.badgeLabel || 'Cloud'}</span>
-                                <span>·</span>
+                                <span>{acc?.badgeLabel || 'Drive'}</span>
                                 <span>{meta.label}</span>
                                 {!file.isFolder && (
-                                  <>
-                                    <span>·</span>
-                                    <span className="font-mono tabular-nums">
-                                      {humanReadableBytes(file.sizeBytes)}
-                                    </span>
-                                  </>
+                                  <span className="font-mono tabular-nums">
+                                    {humanReadableBytes(file.sizeBytes)}
+                                  </span>
                                 )}
                               </div>
                             </div>
@@ -569,15 +581,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
                           <div className="flex items-center gap-2 shrink-0 ml-3">
                             <span
-                              className={`text-[10px] font-mono ${
-                                isSelected ? 'text-blue-200' : 'text-slate-400'
+                              className={`text-[12px] font-mono tabular-nums ${
+                                isSelected
+                                  ? 'text-[#DBEAFE] dark:text-[#121928]'
+                                  : 'text-[#5A606D] dark:text-[#9DA7BB]'
                               }`}
                             >
                               {formatDate(file.modifiedTimeMillis)}
                             </span>
                             <ArrowRight
-                              className={`w-3.5 h-3.5 ${
-                                isSelected ? 'text-white' : 'text-slate-300 dark:text-slate-600'
+                              className={`w-3.5 h-3.5 stroke-[1.5] ${
+                                isSelected
+                                  ? 'text-[#FFFFFF] dark:text-[#0B101B]'
+                                  : 'text-[#8E95A2] dark:text-[#7D879C]'
                               }`}
                             />
                           </div>
@@ -595,7 +611,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
                 return (
                   <div key={cat}>
-                    <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    <div className="px-3 py-1.5 text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB]">
                       {cat}
                     </div>
                     <div className="space-y-0.5">
@@ -610,18 +626,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                             key={act.id}
                             onClick={() => act.action()}
                             onMouseEnter={() => setSelectedIndex(globalIndex)}
-                            className={`flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer text-xs transition ${
+                            className={`flex items-center justify-between px-3 py-2.5 rounded-lg cursor-pointer text-[13px] transition-colors ${
                               isSelected
-                                ? 'bg-blue-600 text-white'
-                                : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
+                                ? 'bg-[#1E4DD8] dark:bg-[#5B8DEF] text-[#FFFFFF] dark:text-[#0B101B]'
+                                : 'hover:bg-[#F5F6FA] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4]'
                             }`}
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <div
-                                className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 ${
                                   isSelected
-                                    ? 'bg-blue-500/40 text-white'
-                                    : 'bg-slate-100 dark:bg-slate-800'
+                                    ? 'bg-[#FFFFFF]/15 dark:bg-[#0B101B]/15'
+                                    : 'bg-[#F5F6FA] dark:bg-[#0B101B]'
                                 }`}
                               >
                                 {act.icon}
@@ -630,10 +646,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                                 <p className="font-medium truncate">{act.title}</p>
                                 {act.subtitle && (
                                   <p
-                                    className={`text-[11px] truncate ${
+                                    className={`text-[12px] truncate ${
                                       isSelected
-                                        ? 'text-blue-100'
-                                        : 'text-slate-400 dark:text-slate-500'
+                                        ? 'text-[#DBEAFE] dark:text-[#121928]'
+                                        : 'text-[#5A606D] dark:text-[#9DA7BB]'
                                     }`}
                                   >
                                     {act.subtitle}
@@ -644,10 +660,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
                             {act.shortcut && (
                               <kbd
-                                className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+                                className={`text-[12px] font-mono px-2 py-0.5 rounded border ${
                                   isSelected
-                                    ? 'border-blue-400 bg-blue-500 text-white'
-                                    : 'border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                                    ? 'border-[#FFFFFF]/25 dark:border-[#0B101B]/25 bg-[#FFFFFF]/10 dark:bg-[#0B101B]/10 text-[#FFFFFF] dark:text-[#0B101B]'
+                                    : 'border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] text-[#5A606D] dark:text-[#9DA7BB]'
                                 }`}
                               >
                                 {act.shortcut}
@@ -665,33 +681,33 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Footer Hints */}
-        <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-850 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="px-4 py-2.5 bg-[#F5F6FA] dark:bg-[#0B101B] border-t border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-between text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
           <div className="flex items-center gap-3">
-            <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-[10px]">
+            <span className="flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 rounded border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] font-mono text-[12px]">
                 ↑↓
               </kbd>
               <span>navigate</span>
             </span>
-            <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-[10px]">
+            <span className="flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 rounded border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] font-mono text-[12px]">
                 ↵
               </kbd>
               <span>select</span>
             </span>
-            <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-[10px]">
+            <span className="flex items-center gap-1.5">
+              <kbd className="px-1.5 py-0.5 rounded border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] font-mono text-[12px]">
                 esc
               </kbd>
               <span>dismiss</span>
             </span>
           </div>
 
-          <div className="hidden sm:flex items-center gap-1 text-[11px]">
-            <span>Active theme:</span>
-            <strong className="text-slate-700 dark:text-slate-300 capitalize">
+          <div className="hidden sm:flex items-center gap-1.5 text-[12px]">
+            <span>Theme</span>
+            <span className="font-medium text-[#16181D] dark:text-[#EEF0F4] capitalize">
               {themeMode}
-            </strong>
+            </span>
           </div>
         </div>
       </div>

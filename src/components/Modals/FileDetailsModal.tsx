@@ -19,7 +19,8 @@ import {
   Eye,
   FileText,
 } from 'lucide-react';
-import { CloudFile, FileAction, ActionAvailability } from '../../types';
+import { toast } from 'sonner';
+import { CloudFile, FileAction, ActionAvailability, ProviderCapabilities } from '../../types';
 import { useFileManager } from '../../context/FileManagerContext';
 import { AccountBadge } from '../FileBrowser/AccountBadge';
 import { FileIcon } from '../FileBrowser/FileIcon';
@@ -51,6 +52,7 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
     accounts,
     capabilities,
     downloadFile,
+    exportFile,
     copyFile,
     trashFile,
     restoreFile,
@@ -64,19 +66,19 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
   const [showTextPreview, setShowTextPreview] = useState(false);
 
   const account = accounts.find((a) => a.localId === file.ref.accountId);
-  const accountCapabilities =
+  const accountCapabilities: ProviderCapabilities =
     capabilities[file.ref.accountId] || {
-      canReadFiles: true,
-      canWriteFiles: true,
-      canCreateFolders: true,
-      canRename: true,
-      canTrash: true,
-      canSearch: true,
-      canReadRevisions: true,
-      canStar: true,
-      canDownloadBytes: true,
-      grantsOfflineAccess: true,
-      canExport: true,
+      canReadFiles: false,
+      canWriteFiles: false,
+      canCreateFolders: false,
+      canRename: false,
+      canTrash: false,
+      canSearch: false,
+      canReadRevisions: false,
+      canStar: false,
+      canDownloadBytes: false,
+      grantsOfflineAccess: false,
+      canExport: false,
     };
 
   const resolvedActions = ResolveFileActions.resolve(file, accountCapabilities);
@@ -89,52 +91,71 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
     navigator.clipboard.writeText(file.webViewLink);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
-    addAuditLog(file.ref.accountId, 'SHARE_LINK_COPIED', `Copied provider webViewLink for ${file.name}`, file.ref.fileId);
+    addAuditLog(file.ref.accountId, 'SHARE_LINK_COPIED', `Copied Google Drive link for ${file.name}`, file.ref.fileId);
   };
 
-  const handleExport = (format: string) => {
+  const EXPORT_MIME_MAP: Record<string, { mime: string; ext: string }> = {
+    PDF: { mime: 'application/pdf', ext: 'pdf' },
+    DOCX: {
+      mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      ext: 'docx',
+    },
+    XLSX: {
+      mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ext: 'xlsx',
+    },
+    PPTX: {
+      mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      ext: 'pptx',
+    },
+    TXT: { mime: 'text/plain', ext: 'txt' },
+    CSV: { mime: 'text/csv', ext: 'csv' },
+    PNG: { mime: 'image/png', ext: 'png' },
+  };
+
+  const handleExport = async (format: string) => {
     if (!accountCapabilities.canExport) {
       return;
     }
-    addAuditLog(
-      file.ref.accountId,
-      'DOCUMENT_EXPORT',
-      `Exported document "${file.name}" to ${format}`,
-      file.ref.fileId
-    );
-    downloadFile({
-      ...file,
-      name: `${file.name.replace(/\.[^/.]+$/, '')}.${format.toLowerCase()}`,
-    });
+    const mapping = EXPORT_MIME_MAP[format.toUpperCase()] || {
+      mime: 'application/pdf',
+      ext: format.toLowerCase(),
+    };
+    try {
+      await exportFile(file, mapping.mime, mapping.ext);
+      toast.success(`Exported "${file.name}" as ${mapping.ext.toUpperCase()}`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : `Failed to export as ${format}`);
+    }
   };
 
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-[#16181D]/40 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 animate-in fade-in duration-150"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col text-slate-900 dark:text-slate-100 transition-colors"
+        className="bg-[#ffffff] dark:bg-[#121928] rounded-xl max-w-2xl w-full max-h-[92vh] overflow-y-auto border border-[#DCE0EC] dark:border-[#222C42] shadow-[0_24px_48px_rgba(23,23,23,0.16)] dark:shadow-[0_24px_48px_rgba(0,0,0,0.55)] flex flex-col text-[#16181D] dark:text-[#EEF0F4]"
       >
         {/* Header */}
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="p-4 border-b border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
             <FileIcon mimeType={file.mimeType} fileName={file.name} isFolder={file.isFolder} className="w-6 h-6 shrink-0" />
             <div className="truncate">
-              <h3 className="font-semibold text-slate-900 dark:text-white text-sm truncate" title={file.name}>
+              <h3 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm truncate" title={file.name}>
                 {file.name}
               </h3>
               <div className="flex items-center gap-2 mt-0.5">
                 <AccountBadge accountId={file.ref.accountId} showEmail />
                 {file.isStarred && (
-                  <span className="text-[10px] bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 px-1.5 py-0.2 rounded border border-amber-200 dark:border-amber-800 font-medium">
-                    Starred
+                  <span className="text-[12px] text-[#b45309] dark:text-[#fbbf24] font-medium">
+                    · Starred
                   </span>
                 )}
                 {file.isTrashed && (
-                  <span className="text-[10px] bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 px-1.5 py-0.2 rounded border border-rose-200 dark:border-rose-800 font-medium">
-                    Trashed
+                  <span className="text-[12px] text-[#dc2626] dark:text-[#f87171] font-medium">
+                    · In trash
                   </span>
                 )}
               </div>
@@ -143,13 +164,14 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            aria-label="Close file details"
+            className="p-1.5 rounded-lg text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 stroke-[1.5]" />
           </button>
         </div>
 
-        {/* Interactive In-Modal File Preview (PDF, Images, Text, Code, Spreadsheets, Audio) */}
+        {/* Interactive In-Modal File Preview */}
         {!file.isFolder && (
           <div className="p-4 sm:p-5 pb-0">
             <FilePreviewPane file={file} />
@@ -159,58 +181,58 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
         <div className="p-4 sm:p-5 space-y-5">
           {/* Metadata Grid */}
           <div>
-            <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-              File Metadata & Attribution
+            <h4 className="text-[13px] font-medium text-[#5A606D] dark:text-[#9DA7BB] mb-2">
+              File details
             </h4>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13px] bg-[#F5F6FA] dark:bg-[#0B101B] p-3.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42]">
               <div>
-                <span className="text-slate-400 dark:text-slate-500 block text-[11px]">Provider Account</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200">{account?.displayName}</span>
+                <span className="text-[#5A606D] dark:text-[#9DA7BB] block text-[12px]">Account</span>
+                <span className="font-medium text-[#16181D] dark:text-[#EEF0F4]">{account?.displayName}</span>
               </div>
 
               <div>
-                <span className="text-slate-400 dark:text-slate-500 block text-[11px]">Account Email</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200 truncate block">
+                <span className="text-[#5A606D] dark:text-[#9DA7BB] block text-[12px]">Email</span>
+                <span className="font-medium text-[#16181D] dark:text-[#EEF0F4] truncate block">
                   {account?.displayEmail}
                 </span>
               </div>
 
               <div>
-                <span className="text-slate-400 dark:text-slate-500 block text-[11px]">File Size</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200">
+                <span className="text-[#5A606D] dark:text-[#9DA7BB] block text-[12px]">Size</span>
+                <span className="font-medium font-mono tabular-nums text-[#16181D] dark:text-[#EEF0F4]">
                   {file.isFolder ? 'Folder' : humanReadableBytes(file.sizeBytes)}
                 </span>
               </div>
 
               <div>
-                <span className="text-slate-400 dark:text-slate-500 block text-[11px]">MIME Type</span>
-                <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300 truncate block" title={file.mimeType}>
+                <span className="text-[#5A606D] dark:text-[#9DA7BB] block text-[12px]">Type</span>
+                <span className="font-mono text-[12px] text-[#5A606D] dark:text-[#9DA7BB] truncate block" title={file.mimeType}>
                   {file.mimeType}
                 </span>
               </div>
 
               <div>
-                <span className="text-slate-400 dark:text-slate-500 block text-[11px]">Date Modified</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200">{formatDate(file.modifiedTimeMillis)}</span>
+                <span className="text-[#5A606D] dark:text-[#9DA7BB] block text-[12px]">Modified</span>
+                <span className="font-medium font-mono tabular-nums text-[#16181D] dark:text-[#EEF0F4]">{formatDate(file.modifiedTimeMillis)}</span>
               </div>
 
               <div>
-                <span className="text-slate-400 dark:text-slate-500 block text-[11px]">Ownership Status</span>
-                <span className="font-medium text-slate-800 dark:text-slate-200">
-                  {file.isOwnedByUser ? 'Owned by user' : 'Shared with account'}
+                <span className="text-[#5A606D] dark:text-[#9DA7BB] block text-[12px]">Ownership</span>
+                <span className="font-medium text-[#16181D] dark:text-[#EEF0F4]">
+                  {file.isOwnedByUser ? 'Owned by you' : 'Shared with account'}
                 </span>
               </div>
 
-              <div className="col-span-2 pt-1 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <div className="col-span-2 pt-2 border-t border-[#16181D]/8 dark:border-[#EEF0F4]/8 flex items-center justify-between gap-4">
                 <div>
-                  <span className="text-slate-400 dark:text-slate-500 text-[10px] block">Audit Log Tag (O-3)</span>
-                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-750 px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                  <span className="text-[#5A606D] dark:text-[#9DA7BB] text-[12px] block">Correlation tag</span>
+                  <span className="font-mono text-[12px] text-[#16181D] dark:text-[#EEF0F4]">
                     refTag#{correlationTag}
                   </span>
                 </div>
-                <div className="text-right">
-                  <span className="text-slate-400 dark:text-slate-500 text-[10px] block">Provider File ID (FI-05)</span>
-                  <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                <div className="text-right min-w-0">
+                  <span className="text-[#5A606D] dark:text-[#9DA7BB] text-[12px] block">Google Drive ID</span>
+                  <span className="font-mono text-[12px] text-[#5A606D] dark:text-[#9DA7BB] truncate block max-w-[200px]">
                     {file.ref.fileId}
                   </span>
                 </div>
@@ -222,19 +244,20 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
           {file.previewText && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Content Preview Snippet</span>
+                <span className="text-[13px] font-medium text-[#16181D] dark:text-[#EEF0F4] flex items-center gap-1.5">
+                  <FileText className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
+                  <span>Content preview</span>
                 </span>
                 <button
+                  type="button"
                   onClick={() => setShowTextPreview(!showTextPreview)}
-                  className="text-[11px] text-blue-600 hover:underline font-medium"
+                  className="text-[12px] text-[#1E4DD8] dark:text-[#60a5fa] hover:underline font-medium cursor-pointer"
                 >
                   {showTextPreview ? 'Collapse' : 'Expand preview'}
                 </button>
               </div>
               <div
-                className={`bg-slate-900 text-slate-200 p-3 rounded-xl text-xs font-mono border border-slate-800 whitespace-pre-wrap transition-all overflow-hidden ${
+                className={`bg-[#0B101B] text-[#EEF0F4] p-3 rounded-lg text-[12px] font-mono border border-[#EEF0F4]/10 whitespace-pre-wrap overflow-hidden ${
                   showTextPreview ? 'max-h-60 overflow-y-auto' : 'max-h-24'
                 }`}
               >
@@ -243,14 +266,14 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
             </div>
           )}
 
-          {/* Dynamic Action Matrix */}
+          {/* Actions */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                Action Matrix (Evaluated Dynamically)
+              <h4 className="text-[13px] font-medium text-[#5A606D] dark:text-[#9DA7BB]">
+                Available actions
               </h4>
-              <span className="text-[11px] text-slate-500 font-medium">
-                Rule PC-1 & PC-4 compliant
+              <span className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                Scoped to granted OAuth permissions
               </span>
             </div>
 
@@ -258,8 +281,8 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
               {/* OPEN */}
               <ActionButton
                 action={resolvedActions.get(FileAction.OPEN)!}
-                label={file.isFolder ? 'Open Folder' : 'Open in Cloud Viewer'}
-                icon={<ExternalLink className="w-4 h-4 text-blue-600" />}
+                label={file.isFolder ? 'Open folder' : 'Open preview'}
+                icon={<ExternalLink className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />}
                 onClick={() => {
                   if (file.isFolder) {
                     navigateToFolder(file.ref.fileId);
@@ -275,8 +298,8 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
               {/* DOWNLOAD */}
               <ActionButton
                 action={resolvedActions.get(FileAction.DOWNLOAD)!}
-                label="Download Directly"
-                icon={<Download className="w-4 h-4 text-blue-600" />}
+                label="Download"
+                icon={<Download className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />}
                 onClick={() => {
                   downloadFile(file);
                   onClose();
@@ -286,16 +309,16 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
               {/* EXPORT */}
               <ActionButton
                 action={resolvedActions.get(FileAction.EXPORT)!}
-                label="Export Document (PDF)"
-                icon={<FileSpreadsheet className="w-4 h-4 text-emerald-600" />}
+                label="Export as PDF"
+                icon={<FileSpreadsheet className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />}
                 onClick={() => handleExport('PDF')}
               />
 
               {/* RENAME */}
               <ActionButton
                 action={resolvedActions.get(FileAction.RENAME)!}
-                label="Rename File"
-                icon={<Edit2 className="w-4 h-4 text-slate-700" />}
+                label="Rename"
+                icon={<Edit2 className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />}
                 onClick={() => {
                   onClose();
                   onOpenRename(file);
@@ -305,8 +328,8 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
               {/* MOVE */}
               <ActionButton
                 action={resolvedActions.get(FileAction.MOVE)!}
-                label="Move to Folder"
-                icon={<FolderInput className="w-4 h-4 text-slate-700" />}
+                label="Move to folder"
+                icon={<FolderInput className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />}
                 onClick={() => {
                   onClose();
                   if (onOpenMove) onOpenMove(file);
@@ -316,8 +339,8 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
               {/* COPY */}
               <ActionButton
                 action={resolvedActions.get(FileAction.COPY)!}
-                label="Make a Copy"
-                icon={<Copy className="w-4 h-4 text-slate-700" />}
+                label="Duplicate"
+                icon={<Copy className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />}
                 onClick={() => {
                   copyFile(file, file.parentFolderId);
                   onClose();
@@ -327,8 +350,8 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
               {/* STAR / UNSTAR */}
               <ActionButton
                 action={resolvedActions.get(FileAction.STAR)!}
-                label={file.isStarred ? 'Unstar File' : 'Star File'}
-                icon={<Star className={`w-4 h-4 ${file.isStarred ? 'text-amber-500 fill-amber-500' : 'text-slate-500'}`} />}
+                label={file.isStarred ? 'Remove star' : 'Add star'}
+                icon={<Star className={`w-4 h-4 stroke-[1.5] ${file.isStarred ? 'text-[#f59e0b] fill-[#f59e0b]' : 'text-[#5A606D] dark:text-[#9DA7BB]'}`} />}
                 onClick={() => toggleStar(file)}
               />
 
@@ -336,8 +359,8 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
               {!file.isFolder && (
                 <ActionButton
                   action={{ action: FileAction.DOWNLOAD, available: accountCapabilities.grantsOfflineAccess === true }}
-                  label={file.isOfflineAvailable ? 'Unpin Offline Copy' : 'Pin for Offline Access'}
-                  icon={<CheckCircle2 className={`w-4 h-4 ${file.isOfflineAvailable ? 'text-emerald-600' : 'text-slate-500'}`} />}
+                  label={file.isOfflineAvailable ? 'Unpin offline copy' : 'Pin for offline'}
+                  icon={<CheckCircle2 className={`w-4 h-4 stroke-[1.5] ${file.isOfflineAvailable ? 'text-[#16a34a]' : 'text-[#5A606D] dark:text-[#9DA7BB]'}`} />}
                   onClick={() => toggleOffline(file)}
                 />
               )}
@@ -352,20 +375,20 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
                         available: false,
                         reason: {
                           type: 'FileCannot',
-                          explanation: 'Not available (provider did not return a webViewLink)',
+                          explanation: 'No share link available for this file',
                         },
                       }
                 }
-                label={copiedLink ? 'Link Copied!' : 'Copy Provider Web Link'}
-                icon={copiedLink ? <CheckCircle2 className="w-4 h-4 text-emerald-600" /> : <Share2 className="w-4 h-4 text-slate-700" />}
+                label={copiedLink ? 'Link copied' : 'Copy Drive link'}
+                icon={copiedLink ? <CheckCircle2 className="w-4 h-4 stroke-[1.5] text-[#16a34a]" /> : <Share2 className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />}
                 onClick={handleCopyLink}
               />
 
               {/* REVISIONS */}
               <ActionButton
                 action={resolvedActions.get(FileAction.VIEW_REVISIONS)!}
-                label="Version History"
-                icon={<History className="w-4 h-4 text-slate-700" />}
+                label="Version history"
+                icon={<History className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />}
                 onClick={() => {
                   onClose();
                   onOpenRevisions(file);
@@ -376,8 +399,8 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
               {file.isTrashed ? (
                 <ActionButton
                   action={resolvedActions.get(FileAction.RESTORE)!}
-                  label="Restore from Trash"
-                  icon={<RotateCcw className="w-4 h-4 text-emerald-600" />}
+                  label="Restore from trash"
+                  icon={<RotateCcw className="w-4 h-4 stroke-[1.5] text-[#16a34a]" />}
                   onClick={() => {
                     restoreFile(file);
                     onClose();
@@ -386,8 +409,8 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
               ) : (
                 <ActionButton
                   action={resolvedActions.get(FileAction.TRASH)!}
-                  label="Move to Trash"
-                  icon={<Trash2 className="w-4 h-4 text-rose-600" />}
+                  label="Move to trash"
+                  icon={<Trash2 className="w-4 h-4 stroke-[1.5] text-[#dc2626]" />}
                   onClick={() => {
                     trashFile(file);
                     onClose();
@@ -399,8 +422,8 @@ export const FileDetailsModal: React.FC<FileDetailsModalProps> = ({
               {file.isTrashed && (
                 <ActionButton
                   action={resolvedActions.get(FileAction.DELETE_PERMANENTLY)!}
-                  label="Delete Permanently"
-                  icon={<AlertTriangle className="w-4 h-4 text-rose-700" />}
+                  label="Delete permanently"
+                  icon={<AlertTriangle className="w-4 h-4 stroke-[1.5] text-[#dc2626]" />}
                   onClick={() => {
                     onClose();
                     onOpenDeleteConfirm(file);
@@ -434,21 +457,21 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   if (!action || !action.available) {
     const reasonText =
       !action
-        ? 'Action unavailable for this file format'
+        ? 'Unavailable for this file type'
         : action.reason?.type === 'ScopeInsufficient'
-        ? `Scope insufficient (${action.reason.feature}): ${action.reason.message || 'not granted'}`
+        ? `Requires scope (${action.reason.feature})`
         : action.reason?.type === 'FileCannot'
         ? action.reason.explanation
         : 'File is in trash';
 
     return (
-      <div className="p-2.5 rounded-xl border border-slate-200/70 dark:border-slate-800 bg-slate-100/60 dark:bg-slate-850/60 opacity-60 flex flex-col justify-between cursor-not-allowed">
-        <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 font-medium">
-          <div className="grayscale opacity-50">{icon}</div>
+      <div className="p-2.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] opacity-60 flex flex-col justify-between cursor-not-allowed">
+        <div className="flex items-center gap-2 text-[#5A606D] dark:text-[#9DA7BB] font-medium">
+          <div className="opacity-60">{icon}</div>
           <span className="line-through">{label}</span>
         </div>
-        <div className="mt-1 flex items-start gap-1 text-[10px] text-slate-500 dark:text-slate-400 font-normal">
-          <Info className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+        <div className="mt-1 flex items-start gap-1 text-[12px] text-[#5A606D] dark:text-[#9DA7BB] font-normal">
+          <Info className="w-3.5 h-3.5 stroke-[1.5] shrink-0 mt-0.5" />
           <span>{reasonText}</span>
         </div>
       </div>
@@ -458,19 +481,16 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   return (
     <button
       onClick={onClick}
-      className={`p-2.5 rounded-xl border text-left flex items-center justify-between font-medium transition cursor-pointer ${
+      className={`p-2.5 rounded-lg border text-left flex items-center justify-between font-medium transition-colors cursor-pointer ${
         destructive
-          ? 'border-rose-200 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-800 dark:text-rose-300'
-          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-800 dark:text-slate-200 shadow-2xs'
+          ? 'border-[#fecaca] dark:border-[#5f2226] bg-[#fef2f2] dark:bg-[#2a1416] hover:bg-[#fee2e2] dark:hover:bg-[#3a1a1d] text-[#dc2626] dark:text-[#fca5a5]'
+          : 'border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] text-[#16181D] dark:text-[#EEF0F4]'
       }`}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         {icon}
-        <span>{label}</span>
+        <span className="text-[13px]">{label}</span>
       </div>
-      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
-        Available
-      </span>
     </button>
   );
 };

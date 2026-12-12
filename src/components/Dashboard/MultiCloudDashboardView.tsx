@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Cloud,
-  HardDrive,
   Folder,
   FileText,
   Image as ImageIcon,
@@ -12,8 +10,6 @@ import {
   Search,
   RefreshCw,
   Plus,
-  CheckCircle2,
-  AlertTriangle,
   ArrowRight,
   Star,
   Download,
@@ -21,25 +17,17 @@ import {
   Eye,
   Link2,
   Unlink,
-  ShieldCheck,
 } from 'lucide-react';
 import { useFileManager } from '../../context/FileManagerContext';
 import {
   AccountState,
   CloudFile,
-  ProviderId,
   PROVIDERS,
   cacheKey,
 } from '../../types';
+import { EmptyDriveIllustration, GoogleDriveGlyph } from '../common/BrandGraphics';
+import { humanReadableBytes } from '../../utils/formatters';
 import { toast } from 'sonner';
-
-function formatBytes(bytes: number | null | undefined): string {
-  if (!bytes || bytes <= 0) return '0 B';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-  const val = bytes / Math.pow(1024, i);
-  return `${val >= 10 || i === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[i]}`;
-}
 
 interface MultiCloudDashboardViewProps {
   onOpenAddAccount?: () => void;
@@ -47,13 +35,6 @@ interface MultiCloudDashboardViewProps {
   onOpenNewFolder?: () => void;
   onOpenDetails?: (file: CloudFile) => void;
 }
-
-const STORAGE_PROVIDER_IDS: ProviderId[] = [
-  'GOOGLE_DRIVE',
-  'ONE_DRIVE',
-  'DROPBOX',
-  'BOX',
-];
 
 export const MultiCloudDashboardView: React.FC<MultiCloudDashboardViewProps> = ({
   onOpenAddAccount,
@@ -100,9 +81,9 @@ export const MultiCloudDashboardView: React.FC<MultiCloudDashboardViewProps> = (
     setIsRefreshing(true);
     try {
       await syncAllAccounts();
-      toast.success('Cloud providers synchronized successfully');
+      toast.success('All connected Gmail Drives synchronized');
     } catch {
-      toast.error('Failed to refresh cloud providers');
+      toast.error('Failed to refresh one or more Drive accounts');
     } finally {
       setIsRefreshing(false);
     }
@@ -115,565 +96,523 @@ export const MultiCloudDashboardView: React.FC<MultiCloudDashboardViewProps> = (
   };
 
   const renderFileIcon = (file: CloudFile) => {
-    if (file.isFolder) return <Folder className="w-4 h-4 text-amber-500 fill-amber-500/20" />;
-    if (file.mimeType.startsWith('image/')) return <ImageIcon className="w-4 h-4 text-pink-500" />;
-    if (file.mimeType.startsWith('video/')) return <Film className="w-4 h-4 text-purple-500" />;
-    if (file.mimeType.startsWith('audio/')) return <Music className="w-4 h-4 text-indigo-500" />;
-    return <FileText className="w-4 h-4 text-blue-500" />;
+    if (file.isFolder) return <Folder className="w-4 h-4 stroke-[1.5] text-[#B7791F] dark:text-[#E2A83B]" />;
+    if (file.mimeType.startsWith('image/')) return <ImageIcon className="w-4 h-4 stroke-[1.5] text-[#767D8C] dark:text-[#737D91]" />;
+    if (file.mimeType.startsWith('video/')) return <Film className="w-4 h-4 stroke-[1.5] text-[#767D8C] dark:text-[#737D91]" />;
+    if (file.mimeType.startsWith('audio/')) return <Music className="w-4 h-4 stroke-[1.5] text-[#767D8C] dark:text-[#737D91]" />;
+    return <FileText className="w-4 h-4 stroke-[1.5] text-[#767D8C] dark:text-[#737D91]" />;
   };
 
+  const totalUsedAcrossDrives = accounts.reduce(
+    (sum, acc) => sum + (quotas[acc.localId]?.usedBytes ?? 0),
+    0
+  );
+  const totalLimitAcrossDrives = accounts.reduce(
+    (sum, acc) => sum + (quotas[acc.localId]?.limitBytes ?? PROVIDERS.GOOGLE_DRIVE.defaultQuotaBytes),
+    0
+  );
+
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-6 bg-slate-50/50 dark:bg-slate-950 transition-colors">
-      {/* 1. Top Header & Quick Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Multi-Cloud Storage Dashboard
+    <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6 bg-[#F5F6FA] dark:bg-[#0B101B] transition-colors duration-150">
+      <div className="max-w-[1440px] mx-auto space-y-7">
+        {/* Page Header & Primary Controls */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[#DCE0EC] dark:border-[#222C42]">
+          <div className="space-y-1">
+            <h1 className="font-display text-[30px] leading-[1.12] font-semibold tracking-[-0.025em] text-[#16181D] dark:text-[#EEF0F4]">
+              Drive archive desk
             </h1>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-400">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Per-Account Quota Isolation</span>
-            </span>
-          </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Unified file browser, cross-account search, and independent storage management across Google Drive, Microsoft OneDrive, Dropbox, and Box.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onOpenAddAccount?.()}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer shadow-xs"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Connect Cloud Account</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (accounts.length === 0) {
-                toast.info('Connect a cloud storage account first to upload files.');
-                onOpenAddAccount?.();
-                return;
-              }
-              onOpenUpload?.();
-            }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer shadow-2xs"
-          >
-            <Upload className="w-3.5 h-3.5 text-blue-500" />
-            <span>Upload</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (accounts.length === 0) {
-                toast.info('Connect a cloud storage account first to create folders.');
-                onOpenAddAccount?.();
-                return;
-              }
-              onOpenNewFolder?.();
-            }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer shadow-2xs"
-          >
-            <FolderPlus className="w-3.5 h-3.5 text-amber-500" />
-            <span>New Folder</span>
-          </button>
-
-          <button
-            type="button"
-            disabled={isRefreshing}
-            onClick={handleRefreshAll}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer shadow-2xs disabled:opacity-50"
-            title="Refresh all connected cloud providers"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-blue-500' : ''}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. Cross-Cloud Search Bar */}
-      <form
-        onSubmit={handleQuickSearchSubmit}
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shadow-2xs"
-      >
-        <div className="relative flex-1 flex items-center">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
-          <input
-            type="text"
-            value={quickSearch}
-            onChange={(e) => setQuickSearch(e.target.value)}
-            placeholder="Search files and folders across Google Drive, OneDrive, Dropbox & Box..."
-            className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-blue-500 text-slate-900 dark:text-white"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="submit"
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer shrink-0"
-          >
-            Search All Clouds
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setActiveProvider('ALL');
-              setActiveAccountId('ALL');
-              setCurrentTab('files');
-            }}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition cursor-pointer shrink-0"
-          >
-            Open File Browser
-          </button>
-        </div>
-      </form>
-
-      {/* 3. Summary KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div
-          onClick={() => setCurrentTab('accounts')}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-blue-400 transition shadow-2xs"
-        >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
-            <span>Connected Accounts</span>
-            <Cloud className="w-4 h-4 text-blue-500" />
-          </div>
-          <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-            {connectedAccountsCount}
-            <span className="text-xs font-normal text-slate-400 ml-1.5">
-              / {accounts.length} total
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            {degradedAccountsCount > 0
-              ? `${degradedAccountsCount} account requires re-auth`
-              : accounts.length > 0
-              ? 'All connected accounts healthy'
-              : 'Ready to connect providers'}
-          </p>
-        </div>
-
-        <div
-          onClick={() => setCurrentTab('files')}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-blue-400 transition shadow-2xs"
-        >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
-            <span>Indexed Files</span>
-            <FileText className="w-4 h-4 text-indigo-500" />
-          </div>
-          <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-            {totalDocuments}
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            Across {totalFolders} folders in workspace
-          </p>
-        </div>
-
-        <div
-          onClick={() => setCurrentTab('starred')}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-blue-400 transition shadow-2xs"
-        >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
-            <span>Starred Items</span>
-            <Star className="w-4 h-4 text-amber-500" />
-          </div>
-          <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-            {starredCount}
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            Pinned for quick cross-cloud access
-          </p>
-        </div>
-
-        <div
-          onClick={() => setCurrentTab('quotas')}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 cursor-pointer hover:border-blue-400 transition shadow-2xs"
-        >
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
-            <span>Storage Governance</span>
-            <HardDrive className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-            4 Providers
-          </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-            Drive, OneDrive, Dropbox & Box
-          </p>
-        </div>
-      </div>
-
-      {/* 4. Supported Cloud Storage Providers Grid (Google Drive, OneDrive, Dropbox, Box) */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Cloud Storage Providers (Google Drive · OneDrive · Dropbox · Box)
-            </h2>
-            <p className="text-[11px] text-slate-400">
-              Each connected account is metered independently by its provider
+            <p className="text-[14px] text-[#4D5361] dark:text-[#A6AFBE] max-w-2xl">
+              Manage files across linked Gmail Google Drive accounts with isolated OAuth credentials and independent Google storage meters.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setCurrentTab('accounts')}
-            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
-          >
-            <span>Accounts Center</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-          {STORAGE_PROVIDER_IDS.map((providerId) => {
-            const meta = PROVIDERS[providerId];
-            const providerAccounts = accounts.filter((a) => a.provider === providerId);
-            const providerFilesCount = activeFiles.filter(
-              (f) => f.ref.provider === providerId
-            ).length;
-
-            return (
-              <div
-                key={providerId}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-col justify-between shadow-2xs hover:border-blue-400 dark:hover:border-blue-700 transition"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2.5">
-                      <div
-                        className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-xs shadow-xs"
-                        style={{ backgroundColor: meta.brandColor }}
-                      >
-                        {meta.shortName.slice(0, 2).toUpperCase()}
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                          {meta.name}
-                        </h3>
-                        <span className="text-[10px] text-slate-400">
-                          {providerAccounts.length === 0
-                            ? 'Not connected'
-                            : `${providerAccounts.length} account${
-                                providerAccounts.length > 1 ? 's' : ''
-                              } · ${providerFilesCount} items`}
-                        </span>
-                      </div>
-                    </div>
-
-                    {providerAccounts.length > 0 ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                        <CheckCircle2 className="w-3 h-3" />
-                        <span>Active</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
-                        <span>Disconnected</span>
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Per-account storage usage */}
-                  {providerAccounts.length === 0 ? (
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700 text-center my-2">
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        Connect your {meta.name} account to browse, search, and manage files.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-2.5 my-2">
-                      {providerAccounts.map((acc) => {
-                        const q = quotas[acc.localId];
-                        const used = q?.usedBytes ?? 0;
-                        const limit = q?.limitBytes ?? meta.defaultQuotaBytes;
-                        const pct = Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
-                        const syncState = syncStatuses[acc.localId];
-                        const isHealthy = acc.state === AccountState.CONNECTED;
-
-                        return (
-                          <div
-                            key={acc.localId}
-                            className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 space-y-1.5"
-                          >
-                            <div className="flex items-center justify-between gap-1">
-                              <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
-                                {acc.displayName}
-                              </span>
-                              <span
-                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                                  isHealthy
-                                    ? 'bg-emerald-100/80 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300'
-                                    : 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300'
-                                }`}
-                              >
-                                {isHealthy ? syncState?.status || 'CONNECTED' : acc.state}
-                              </span>
-                            </div>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                              {acc.displayEmail}
-                            </p>
-
-                            <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                              <div
-                                className="h-full rounded-full transition-all"
-                                style={{
-                                  width: `${pct}%`,
-                                  backgroundColor: pct > 85 ? '#f43f5e' : meta.brandColor,
-                                }}
-                              />
-                            </div>
-
-                            <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                              <span>{formatBytes(used)} used</span>
-                              <span>{formatBytes(limit)} limit</span>
-                            </div>
-
-                            <div className="flex items-center justify-between pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActiveProvider(providerId);
-                                  setActiveAccountId(acc.localId);
-                                  setCurrentTab('files');
-                                }}
-                                className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                              >
-                                Browse Files
-                              </button>
-
-                              <div className="flex items-center gap-2">
-                                {!isHealthy && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      reconnectAccount(acc.localId);
-                                      toast.success(`Reconnected ${acc.displayName}`);
-                                    }}
-                                    className="text-[10px] font-semibold text-amber-600 hover:underline flex items-center gap-0.5 cursor-pointer"
-                                  >
-                                    <Link2 className="w-2.5 h-2.5" />
-                                    <span>Reconnect</span>
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    disconnectAccount(acc.localId);
-                                    toast.info(`Disconnected ${acc.displayName}`);
-                                  }}
-                                  className="text-[10px] text-rose-600 hover:underline flex items-center gap-0.5 cursor-pointer"
-                                  title="Disconnect account"
-                                >
-                                  <Unlink className="w-2.5 h-2.5" />
-                                  <span>Disconnect</span>
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onOpenAddAccount?.()}
-                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>
-                      {providerAccounts.length > 0 ? 'Add Another Account' : `Connect ${meta.shortName}`}
-                    </span>
-                  </button>
-
-                  {providerAccounts.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveProvider(providerId);
-                        setActiveAccountId('ALL');
-                        setCurrentTab('files');
-                      }}
-                      className="text-xs text-slate-600 dark:text-slate-300 hover:text-blue-600 font-medium flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>Open</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 5. Connected Workspace Files OR Honest Setup Experience */}
-      {accounts.length === 0 ? (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 text-center space-y-4 shadow-2xs">
-          <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 flex items-center justify-center text-blue-600 dark:text-blue-400 mx-auto">
-            <Cloud className="w-7 h-7" />
-          </div>
-          <div className="max-w-lg mx-auto space-y-1.5">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-              Connect Your First Cloud Storage Account
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Your workspace starts clean with zero pre-seeded files. Connect a Google Drive, Microsoft OneDrive, Dropbox, or Box account to start browsing, uploading, and organizing your files.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => onOpenAddAccount?.()}
-              className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition flex items-center gap-2 cursor-pointer"
+              className="h-9 flex items-center gap-2 px-4 rounded-lg bg-[#1E4DD8] hover:bg-[#173EB3] text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
-              <span>Connect Cloud Provider</span>
+              <Plus className="w-4 h-4 stroke-[1.5]" />
+              <span>Connect Gmail</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (accounts.length === 0) {
+                  toast.info('Connect a Gmail Google Drive account first to upload files');
+                  onOpenAddAccount?.();
+                  return;
+                }
+                onOpenUpload?.();
+              }}
+              className="h-9 flex items-center gap-2 px-4 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEFF6] dark:hover:bg-[#192236] text-[#16181D] dark:text-[#EEF0F4] text-[13px] font-medium transition-colors duration-150 cursor-pointer"
+            >
+              <Upload className="w-4 h-4 stroke-[1.5] text-[#767D8C] dark:text-[#737D91]" />
+              <span>Upload file</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (accounts.length === 0) {
+                  toast.info('Connect a Gmail Google Drive account first to create folders');
+                  onOpenAddAccount?.();
+                  return;
+                }
+                onOpenNewFolder?.();
+              }}
+              className="h-9 flex items-center gap-2 px-4 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEFF6] dark:hover:bg-[#192236] text-[#16181D] dark:text-[#EEF0F4] text-[13px] font-medium transition-colors duration-150 cursor-pointer"
+            >
+              <FolderPlus className="w-4 h-4 stroke-[1.5] text-[#767D8C] dark:text-[#737D91]" />
+              <span>New folder</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isRefreshing}
+              onClick={handleRefreshAll}
+              className="h-9 flex items-center gap-2 px-3.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEFF6] dark:hover:bg-[#192236] text-[#16181D] dark:text-[#EEF0F4] text-[13px] font-medium transition-colors duration-150 cursor-pointer disabled:opacity-50"
+              title="Sync all connected Gmail Drives"
+            >
+              <RefreshCw
+                className={`w-4 h-4 stroke-[1.5] ${
+                  isRefreshing ? 'animate-spin text-[#1E4DD8] dark:text-[#5B8DEF]' : 'text-[#767D8C] dark:text-[#737D91]'
+                }`}
+              />
+              <span className="hidden sm:inline">Sync</span>
             </button>
           </div>
         </div>
-      ) : (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Recent Files & Folders Across Connected Clouds
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Click any item to inspect metadata, preview, download, star, or move
-              </p>
-            </div>
+
+        {/* Unboxed Editorial Baseline Ledger Strip (Replaces Generic 4-Card SaaS Row) */}
+        <div className="bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-xl overflow-hidden">
+          <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#DCE0EC] dark:divide-[#222C42]">
+            <button
+              type="button"
+              onClick={() => setCurrentTab('accounts')}
+              className="text-left p-5 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] transition-colors duration-150 cursor-pointer"
+            >
+              <span className="text-[12px] text-[#767D8C] dark:text-[#737D91] block mb-1.5">
+                Linked Gmail Drives
+              </span>
+              <div className="font-display text-[32px] leading-none font-semibold text-[#16181D] dark:text-[#EEF0F4] tabular-nums mb-1.5">
+                {connectedAccountsCount}
+              </div>
+              <span className="text-[12px] text-[#4D5361] dark:text-[#A6AFBE] block">
+                {degradedAccountsCount > 0
+                  ? `${degradedAccountsCount} needing re-authorization`
+                  : `${accounts.length} active profiles`}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => setCurrentTab('files')}
-              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-left p-5 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] transition-colors duration-150 cursor-pointer"
             >
-              <span>View All ({activeFiles.length})</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span className="text-[12px] text-[#767D8C] dark:text-[#737D91] block mb-1.5">
+                Indexed items
+              </span>
+              <div className="font-display text-[32px] leading-none font-semibold text-[#16181D] dark:text-[#EEF0F4] tabular-nums mb-1.5">
+                {totalDocuments}
+              </div>
+              <span className="text-[12px] text-[#4D5361] dark:text-[#A6AFBE] block">
+                Organized in {totalFolders} folders
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCurrentTab('starred')}
+              className="text-left p-5 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] transition-colors duration-150 cursor-pointer"
+            >
+              <span className="text-[12px] text-[#767D8C] dark:text-[#737D91] block mb-1.5">
+                Starred files
+              </span>
+              <div className="font-display text-[32px] leading-none font-semibold text-[#B7791F] dark:text-[#E2A83B] tabular-nums mb-1.5">
+                {starredCount}
+              </div>
+              <span className="text-[12px] text-[#4D5361] dark:text-[#A6AFBE] block">
+                Bookmarked across Drives
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCurrentTab('quotas')}
+              className="text-left p-5 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] transition-colors duration-150 cursor-pointer"
+            >
+              <span className="text-[12px] text-[#767D8C] dark:text-[#737D91] block mb-1.5">
+                Used across Drives
+              </span>
+              <div className="font-display text-[32px] leading-none font-semibold text-[#1E4DD8] dark:text-[#5B8DEF] tabular-nums mb-1.5">
+                {humanReadableBytes(totalUsedAcrossDrives)}
+              </div>
+              <span className="text-[12px] text-[#4D5361] dark:text-[#A6AFBE] block">
+                Out of {humanReadableBytes(totalLimitAcrossDrives)} reported
+              </span>
             </button>
           </div>
 
-          {recentFiles.length === 0 ? (
-            <div className="py-8 text-center text-slate-400 space-y-2">
-              <Folder className="w-8 h-8 mx-auto text-slate-400" />
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                No files in connected accounts yet
-              </p>
-              <div className="flex items-center justify-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => onOpenUpload?.()}
-                  className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
-                >
-                  Upload First File
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenNewFolder?.()}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer"
-                >
-                  Create Folder
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {recentFiles.map((file) => {
-                const key = cacheKey(file.ref);
-                const providerMeta = PROVIDERS[file.ref.provider];
-                const account = accounts.find((a) => a.localId === file.ref.accountId);
-
-                return (
-                  <div
-                    key={key}
-                    onClick={() => {
-                      if (file.isFolder) {
-                        setActiveAccountId(file.ref.accountId);
-                        setCurrentTab('files');
-                      } else {
-                        onOpenDetails?.(file);
-                      }
-                    }}
-                    className="py-2.5 px-2 hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-xl transition flex items-center justify-between gap-3 cursor-pointer"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0">
-                        {renderFileIcon(file)}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                            {file.name}
-                          </p>
-                          <span
-                            className="text-[10px] font-semibold px-1.5 py-0.2 rounded text-white shrink-0"
-                            style={{ backgroundColor: providerMeta.brandColor }}
-                          >
-                            {account?.badgeLabel || providerMeta.shortName}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {file.isFolder ? 'Folder' : formatBytes(file.sizeBytes)} ·{' '}
-                          {account?.displayEmail || providerMeta.name}
-                        </p>
-                      </div>
-                    </div>
-
+          {accounts.length > 0 && (
+            <div className="px-5 py-3 bg-[#ECEFF6]/65 dark:bg-[#0B101B]/60 border-t border-[#DCE0EC] dark:border-[#222C42] flex flex-col sm:flex-row sm:items-center gap-3">
+              <span className="text-[12px] font-medium text-[#4D5361] dark:text-[#A6AFBE] shrink-0">
+                Per-account quota distribution
+              </span>
+              <div className="flex-1 h-2 rounded-full bg-[#DCE0EC] dark:bg-[#222C42] overflow-hidden flex">
+                {accounts.map((acc) => {
+                  const used = quotas[acc.localId]?.usedBytes ?? 0;
+                  const sharePct =
+                    totalLimitAcrossDrives > 0
+                      ? Math.max(1, Math.round((used / totalLimitAcrossDrives) * 100))
+                      : 0;
+                  if (used <= 0) return null;
+                  return (
                     <div
-                      onClick={(e) => e.stopPropagation()}
-                      className="flex items-center gap-1 shrink-0"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleStar(file)}
-                        className={`p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer ${
-                          file.isStarred ? 'text-amber-500' : 'text-slate-400'
-                        }`}
-                        title={file.isStarred ? 'Unstar' : 'Star'}
-                      >
-                        <Star className="w-3.5 h-3.5" />
-                      </button>
-                      {!file.isFolder && (
-                        <button
-                          type="button"
-                          onClick={() => void downloadFile(file)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer"
-                          title="Download file"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => onOpenDetails?.(file)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer"
-                        title="View details"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          trashFile(file);
-                          toast.info(`Moved "${file.name}" to Trash`);
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition cursor-pointer"
-                        title="Move to Trash"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                      key={acc.localId}
+                      title={`${acc.badgeLabel}: ${humanReadableBytes(used)}`}
+                      style={{ width: `${sharePct}%`, backgroundColor: acc.color }}
+                      className="h-full border-r border-white/40 dark:border-[#121928]/60 last:border-r-0"
+                    />
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setCurrentTab('quotas')}
+                className="text-[12px] font-medium text-[#1E4DD8] dark:text-[#5B8DEF] hover:underline shrink-0 cursor-pointer"
+              >
+                Inspect quotas
+              </button>
             </div>
           )}
         </div>
-      )}
+
+        {/* Cross-Gmail Search Strip */}
+        <form
+          onSubmit={handleQuickSearchSubmit}
+          className="bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-xl p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+        >
+          <div className="relative flex-1 flex items-center">
+            <Search className="w-4 h-4 stroke-[1.5] text-[#767D8C] dark:text-[#737D91] absolute left-3 pointer-events-none" />
+            <input
+              type="text"
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+              placeholder="Search filenames across connected Gmail Drives..."
+              className="w-full h-9 pl-9 pr-3 text-[13px] bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg outline-none focus:border-[#1E4DD8] text-[#16181D] dark:text-[#EEF0F4] placeholder:text-[#767D8C] dark:placeholder:text-[#737D91]"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="submit"
+              className="h-9 px-4 rounded-lg bg-[#16181D] dark:bg-[#EEF0F4] hover:opacity-90 text-white dark:text-[#0B101B] text-[13px] font-medium transition-opacity duration-150 cursor-pointer shrink-0"
+            >
+              Search Drives
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveProvider('GOOGLE_DRIVE');
+                setActiveAccountId('ALL');
+                setCurrentTab('files');
+              }}
+              className="h-9 px-4 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] hover:bg-[#ECEFF6] dark:hover:bg-[#192236] text-[#16181D] dark:text-[#EEF0F4] text-[13px] font-medium transition-colors duration-150 cursor-pointer shrink-0"
+            >
+              Open browser
+            </button>
+          </div>
+        </form>
+
+        {/* Empty State OR Asymmetric 7/5 Workspace */}
+        {accounts.length === 0 ? (
+          <div className="bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-xl p-10 text-center space-y-4">
+            <EmptyDriveIllustration className="w-52 h-36 mx-auto text-[#767D8C] dark:text-[#737D91]" />
+            <div className="max-w-md mx-auto space-y-2">
+              <h2 className="font-display text-[20px] font-medium text-[#16181D] dark:text-[#EEF0F4]">
+                Link your first Gmail Google Drive
+              </h2>
+              <p className="text-[13px] text-[#4D5361] dark:text-[#A6AFBE] leading-relaxed">
+                Authorize personal, work, or archival Gmail accounts with OAuth 2.0 so each Drive stays cleanly indexed without switching browser sessions.
+              </p>
+            </div>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => onOpenAddAccount?.()}
+                className="h-10 px-5 rounded-lg bg-[#1E4DD8] hover:bg-[#173EB3] text-white text-[13px] font-medium transition-colors duration-150 inline-flex items-center gap-2 cursor-pointer"
+              >
+                <GoogleDriveGlyph className="w-4 h-4 bg-white rounded-sm p-0.5" />
+                <span>Connect Gmail account</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            {/* Left / Main: Recent Drive Files Ledger Table (7 cols) */}
+            <div className="xl:col-span-7 bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-[16px] font-medium text-[#16181D] dark:text-[#EEF0F4]">
+                    Recent Drive items
+                  </h2>
+                  <p className="text-[12px] text-[#767D8C] dark:text-[#737D91] mt-0.5">
+                    Latest updates across connected Gmail Drives
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCurrentTab('files')}
+                  className="text-[13px] font-medium text-[#1E4DD8] dark:text-[#5B8DEF] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <span>Browse all ({activeFiles.length})</span>
+                  <ArrowRight className="w-3.5 h-3.5 stroke-[1.5]" />
+                </button>
+              </div>
+
+              {recentFiles.length === 0 ? (
+                <div className="p-10 text-center space-y-3">
+                  <Folder className="w-8 h-8 stroke-[1.5] mx-auto text-[#767D8C] dark:text-[#737D91]" />
+                  <p className="text-[13px] font-medium text-[#4D5361] dark:text-[#A6AFBE]">
+                    No files indexed in linked Drives yet
+                  </p>
+                  <div className="flex items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onOpenUpload?.()}
+                      className="h-9 px-4 rounded-lg bg-[#1E4DD8] hover:bg-[#173EB3] text-white text-[13px] font-medium cursor-pointer"
+                    >
+                      Upload file
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenNewFolder?.()}
+                      className="h-9 px-4 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] text-[13px] font-medium text-[#16181D] dark:text-[#EEF0F4] cursor-pointer"
+                    >
+                      New folder
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#DCE0EC] dark:divide-[#222C42]">
+                  {recentFiles.map((file) => {
+                    const key = cacheKey(file.ref);
+                    const account = accounts.find((a) => a.localId === file.ref.accountId);
+
+                    return (
+                      <div
+                        key={key}
+                        onClick={() => {
+                          if (file.isFolder) {
+                            setActiveAccountId(file.ref.accountId);
+                            setCurrentTab('files');
+                          } else {
+                            onOpenDetails?.(file);
+                          }
+                        }}
+                        className="group px-5 py-3 hover:bg-[#F5F6FA] dark:hover:bg-[#192236] transition-colors duration-150 flex items-center justify-between gap-3 cursor-pointer"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-center shrink-0">
+                            {renderFileIcon(file)}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-[13px] font-medium text-[#16181D] dark:text-[#EEF0F4] truncate">
+                                {file.name}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 text-[12px] text-[#767D8C] dark:text-[#737D91] mt-0.5 truncate">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: account?.color || PROVIDERS.GOOGLE_DRIVE.brandColor }}
+                              />
+                              <span className="truncate">{account?.badgeLabel || 'Drive'}</span>
+                              <span className="font-mono tabular-nums shrink-0">
+                                {file.isFolder ? 'Folder' : humanReadableBytes(file.sizeBytes ?? 0)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex items-center gap-1 shrink-0"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleStar(file)}
+                            className={`w-8 h-8 flex items-center justify-center rounded-md hover:bg-[#FFFFFF] dark:hover:bg-[#121928] transition-colors duration-150 cursor-pointer ${
+                              file.isStarred ? 'text-[#B7791F] dark:text-[#E2A83B]' : 'text-[#767D8C] dark:text-[#737D91]'
+                            }`}
+                            title={file.isStarred ? 'Unstar' : 'Star'}
+                          >
+                            <Star className="w-4 h-4 stroke-[1.5]" />
+                          </button>
+                          {!file.isFolder && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void downloadFile(file).catch((err: unknown) =>
+                                  toast.error(err instanceof Error ? err.message : 'Download failed')
+                                )
+                              }
+                              className="w-8 h-8 flex items-center justify-center rounded-md text-[#767D8C] dark:text-[#737D91] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#FFFFFF] dark:hover:bg-[#121928] transition-colors duration-150 cursor-pointer"
+                              title="Download file"
+                            >
+                              <Download className="w-4 h-4 stroke-[1.5]" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onOpenDetails?.(file)}
+                            className="w-8 h-8 flex items-center justify-center rounded-md text-[#767D8C] dark:text-[#737D91] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#FFFFFF] dark:hover:bg-[#121928] transition-colors duration-150 cursor-pointer"
+                            title="Inspect file"
+                          >
+                            <Eye className="w-4 h-4 stroke-[1.5]" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              trashFile(file);
+                              toast.info(`Moved "${file.name}" to Trash`);
+                            }}
+                            className="w-8 h-8 flex items-center justify-center rounded-md text-[#767D8C] dark:text-[#737D91] hover:text-[#C83232] dark:hover:text-[#F87171] hover:bg-[#FFFFFF] dark:hover:bg-[#121928] transition-colors duration-150 cursor-pointer"
+                            title="Move to Trash"
+                          >
+                            <Trash2 className="w-4 h-4 stroke-[1.5]" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Right Column: Left-Spine Connected Gmail Index (5 cols) */}
+            <div className="xl:col-span-5 space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="font-display text-[15px] font-medium text-[#16181D] dark:text-[#EEF0F4]">
+                  Connected Gmail accounts
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setCurrentTab('accounts')}
+                  className="text-[12px] font-medium text-[#1E4DD8] dark:text-[#5B8DEF] hover:underline cursor-pointer"
+                >
+                  Manage accounts
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {accounts.map((acc) => {
+                  const q = quotas[acc.localId];
+                  const used = q?.usedBytes ?? 0;
+                  const limit = q?.limitBytes ?? PROVIDERS.GOOGLE_DRIVE.defaultQuotaBytes;
+                  const pct = Math.min(100, Math.round((used / Math.max(1, limit)) * 100));
+                  const syncState = syncStatuses[acc.localId];
+                  const isHealthy = acc.state === AccountState.CONNECTED && syncState?.status !== 'error';
+                  const accountFilesCount = activeFiles.filter((f) => f.ref.accountId === acc.localId).length;
+
+                  return (
+                    <div
+                      key={acc.localId}
+                      style={{ borderLeftColor: acc.color }}
+                      className="bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] border-l-4 rounded-xl p-4 space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-[14px] font-medium text-[#16181D] dark:text-[#EEF0F4] truncate">
+                            {acc.displayName}
+                          </h3>
+                          <p className="text-[12px] text-[#767D8C] dark:text-[#737D91] truncate">
+                            {acc.displayEmail}
+                          </p>
+                        </div>
+
+                        <span
+                          className={`text-[12px] font-medium shrink-0 ${
+                            isHealthy
+                              ? 'text-[#0E7C7B] dark:text-[#2DD4BF]'
+                              : 'text-[#C83232] dark:text-[#F87171]'
+                          }`}
+                        >
+                          {isHealthy ? syncState?.status || 'Healthy' : acc.state}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="w-full h-1.5 rounded-full bg-[#ECEFF6] dark:bg-[#222C42] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-[width] duration-300"
+                            style={{
+                              width: `${pct}%`,
+                              backgroundColor: pct > 85 ? '#C83232' : acc.color,
+                            }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-[12px] text-[#767D8C] dark:text-[#737D91] font-mono tabular-nums">
+                          <span>{humanReadableBytes(used)} of {humanReadableBytes(limit)}</span>
+                          <span>{accountFilesCount} items</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-[#DCE0EC] dark:border-[#222C42] text-[12px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveProvider('GOOGLE_DRIVE');
+                            setActiveAccountId(acc.localId);
+                            setCurrentTab('files');
+                          }}
+                          className="font-medium text-[#1E4DD8] dark:text-[#5B8DEF] hover:underline cursor-pointer"
+                        >
+                          Open files
+                        </button>
+
+                        <div className="flex items-center gap-3">
+                          {!isHealthy && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await reconnectAccount(acc.localId);
+                                  toast.success(`Verified ${acc.displayEmail}`);
+                                } catch (err: unknown) {
+                                  toast.error(
+                                    err instanceof Error ? err.message : 'Reconnect failed'
+                                  );
+                                }
+                              }}
+                              className="font-medium text-[#B7791F] dark:text-[#E2A83B] hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                              <Link2 className="w-3.5 h-3.5 stroke-[1.5]" />
+                              <span>Reconnect</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              disconnectAccount(acc.localId);
+                              toast.info(`Disconnected ${acc.displayEmail}`);
+                            }}
+                            className="text-[#C83232] dark:text-[#F87171] hover:underline flex items-center gap-1 cursor-pointer"
+                          >
+                            <Unlink className="w-3.5 h-3.5 stroke-[1.5]" />
+                            <span>Disconnect</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

@@ -19,24 +19,24 @@ export const HelpSupportView: React.FC = () => {
 
   const faqs = [
     {
-      q: 'How does Multi-Cloud Unified Management work?',
-      a: 'The application acts as a client-side unified controller. When you connect your Google Drive, OneDrive, Dropbox, or Box accounts via OAuth 2.0 + PKCE, you can browse, upload, download, and search across all of them from a single workspace without mixing tokens or permissions.',
+      q: 'How does DriveHub Multi-Gmail management work?',
+      a: 'DriveHub acts as a client-side controller across your connected Gmail Google Drive accounts. Authorize multiple Gmail addresses via Google OAuth 2.0 + PKCE and browse, upload, export, move, and search files across all of them in one workspace without mixing credentials.',
     },
     {
-      q: 'Does this app provide or bypass cloud storage limits?',
-      a: 'No. Storage remains strictly owned, metered, and enforced by each respective cloud provider. You use your existing storage quotas provided by Google One, Microsoft 365, Dropbox, or Box.',
+      q: 'Does DriveHub pool or bypass Google Drive storage limits?',
+      a: 'No. Storage remains strictly owned, metered, and enforced per Gmail account by Google Drive / Google One. DriveHub surfaces each account’s live storage quota clearly without ever combining or altering quotas.',
     },
     {
-      q: 'How do I run or package this app on Android?',
-      a: 'On Android Chrome you can install the PWA via "Add to Home screen", or build the included Kotlin/Compose Android project (app/) which hosts the workspace with native Android Keystore token storage, Room offline persistence, WorkManager sync, and Chrome Custom Tabs OAuth.',
+      q: 'How do I install DriveHub on Android or the web?',
+      a: 'You can install the PWA directly from modern browsers via "Add to Home screen", or download the Android APK from GitHub Releases. The Android app runs this workspace with hardware-backed Android Keystore token storage, Room offline persistence, WorkManager sync, and Chrome Custom Tabs OAuth.',
     },
     {
-      q: 'What happens when I disconnect a cloud account?',
-      a: 'In accordance with multi-account isolation rules, disconnecting an account revokes its OAuth token where supported and purges its cached credentials, file metadata, and offline pinned bytes from local storage.',
+      q: 'What happens when I disconnect a Gmail Drive account?',
+      a: 'Disconnecting an account revokes its OAuth token with Google and purges its cached credentials, synced metadata, and offline pinned data from local storage and your Firebase workspace.',
     },
     {
-      q: 'Are my OAuth tokens sent to any third-party proxy server?',
-      a: 'No. All OAuth authorization code exchanges and cloud API requests occur directly between your device and the respective provider endpoints (googleapis.com, graph.microsoft.com, dropboxapi.com, box.com).',
+      q: 'Are my Google Drive OAuth tokens sent to third-party servers?',
+      a: 'No. All OAuth exchanges and Drive API v3 calls happen directly between your device and Google API endpoints (oauth2.googleapis.com and www.googleapis.com).',
     },
   ];
 
@@ -66,45 +66,45 @@ export const HelpSupportView: React.FC = () => {
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-slate-50/50 dark:bg-slate-950 transition-colors">
-      {/* Header */}
-      <div className="pb-3 border-b border-slate-200 dark:border-slate-800">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-          <HelpCircle className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-          <span>Help Center & Diagnostics</span>
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          Frequently asked questions, Android packaging architecture, and issue reporting
-        </p>
-      </div>
+    <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[#F5F6FA] dark:bg-[#0B101B] transition-colors duration-150">
+      <div className="max-w-3xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="pb-6 border-b border-[#DCE0EC] dark:border-[#222C42]">
+          <h1 className="font-display text-[28px] leading-[1.15] font-semibold tracking-[-0.02em] text-[#16181D] dark:text-[#EEF0F4]">
+            Help & documentation
+          </h1>
+          <p className="text-[14px] text-[#5A606D] dark:text-[#9DA7BB] mt-1">
+            Frequently asked questions, Android packaging notes, and diagnostic tools
+          </p>
+        </div>
 
-      <div className="max-w-3xl space-y-6">
+        <div className="space-y-6">
         {/* FAQs */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-3">
-          <h3 className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span>Frequently Asked Questions</span>
+        <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] p-5 space-y-3">
+          <h3 className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-sm flex items-center gap-2">
+            <BookOpen className="w-4 h-4 stroke-[1.5] text-[#1E4DD8] dark:text-[#5B8DEF]" />
+            <span>Frequently asked questions</span>
           </h3>
 
           <div className="space-y-2">
             {faqs.map((faq, idx) => (
               <div
                 key={idx}
-                className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden text-xs"
+                className="border border-[#DCE0EC] dark:border-[#222C42] rounded-lg overflow-hidden text-[13px]"
               >
                 <button
                   onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                  className="w-full text-left p-3.5 bg-slate-50 dark:bg-slate-850 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-between font-semibold text-slate-800 dark:text-slate-200 transition cursor-pointer"
+                  className="w-full text-left p-3.5 bg-[#F5F6FA] dark:bg-[#0B101B] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] flex items-center justify-between font-medium text-[#16181D] dark:text-[#EEF0F4] transition-colors cursor-pointer"
                 >
                   <span>{faq.q}</span>
                   {openFaq === idx ? (
-                    <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
+                    <ChevronUp className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB] shrink-0" />
                   ) : (
-                    <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                    <ChevronDown className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB] shrink-0" />
                   )}
                 </button>
                 {openFaq === idx && (
-                  <div className="p-3.5 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 text-xs leading-relaxed border-t border-slate-100 dark:border-slate-800">
+                  <div className="p-3.5 bg-[#FFFFFF] dark:bg-[#121928] text-[#5A606D] dark:text-[#9DA7BB] text-[13px] leading-relaxed border-t border-[#ECEEF4] dark:border-[#222C42]">
                     {faq.a}
                   </div>
                 )}
@@ -114,30 +114,30 @@ export const HelpSupportView: React.FC = () => {
         </div>
 
         {/* Real Issue Reporting & Diagnostics */}
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-3">
-          <h3 className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-            <span>Issue Reporting & Client Diagnostics</span>
+        <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] p-5 space-y-3">
+          <h3 className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-sm flex items-center gap-2">
+            <Terminal className="w-4 h-4 stroke-[1.5] text-[#0E7C7B] dark:text-[#2DD4BF]" />
+            <span>Issue reporting & client diagnostics</span>
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-            This client runs serverless directly on your device with no support ticketing backend. You can copy sanitized client runtime diagnostics (without emails, tokens, or file names) or file an issue directly on GitHub.
+          <p className="text-[13px] text-[#5A606D] dark:text-[#9DA7BB] leading-relaxed">
+            This client runs directly on your device with no external support backend. Copy sanitized client diagnostics (without emails, tokens, or file names) or open an issue on GitHub.
           </p>
 
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <button
               type="button"
               onClick={() => void handleCopyDiagnostics()}
-              className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-750 text-slate-800 dark:text-slate-200 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] text-[13px] font-medium transition-colors flex items-center gap-2 cursor-pointer"
             >
               {copiedDiagnostics ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Diagnostics Copied</span>
+                  <Check className="w-4 h-4 stroke-[1.5] text-[#0E7C7B] dark:text-[#2DD4BF]" />
+                  <span>Diagnostics copied</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Copy Client Diagnostics</span>
+                  <Copy className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
+                  <span>Copy diagnostics</span>
                 </>
               )}
             </button>
@@ -146,12 +146,13 @@ export const HelpSupportView: React.FC = () => {
               href="https://github.com/mohamedarman/Unified-cloud-file-manager/issues"
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs rounded-xl shadow-xs transition inline-flex items-center gap-1.5"
+              className="px-4 py-2 bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-[#FFFFFF] dark:text-[#0B101B] font-medium text-[13px] rounded-lg transition-colors inline-flex items-center gap-2"
             >
               <span>Open GitHub Issues</span>
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-3.5 h-3.5 stroke-[1.5]" />
             </a>
           </div>
+        </div>
         </div>
       </div>
     </div>

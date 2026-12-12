@@ -15,20 +15,25 @@ import com.unifiedcloud.filemanager.cloud.provider.HttpCloudProvider
 import com.unifiedcloud.filemanager.data.db.AppDatabase
 import com.unifiedcloud.filemanager.data.db.dao.PendingOperationDao
 import com.unifiedcloud.filemanager.data.db.entity.PendingOperationEntity
+import com.unifiedcloud.filemanager.data.security.DecryptedTokenPayload
 import com.unifiedcloud.filemanager.data.security.KeystoreTokenVault
 import com.unifiedcloud.filemanager.domain.model.LocalAccountId
 import com.unifiedcloud.filemanager.domain.model.ProviderFileId
 import com.unifiedcloud.filemanager.domain.model.ProviderId
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 
 /**
- * WorkManager foreground worker that drains queued mutations stored in Room's
- * `pending_operation` table using real multi-cloud provider calls and Keystore-encrypted
- * account credentials.
+ * WorkManager foreground worker that drains queued Google Drive mutations stored in
+ * Room's `pending_operation` table using Keystore-encrypted account credentials.
  */
 class CloudSyncWorker(
     appContext: Context,
@@ -37,8 +42,17 @@ class CloudSyncWorker(
     private val database by lazy { AppDatabase.getInstance(applicationContext) }
     private val tokenVault by lazy { KeystoreTokenVault() }
     private val httpClient by lazy { OkHttpClient() }
+    private val oauthClient by lazy { NativeOAuthClient(httpClient) }
     private val quotaGovernor by lazy { QuotaGovernor() }
     private val json = Json { ignoreUnknownKeys = true }
+
+    private fun JsonElement?.stringOrNull(): String? = (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+
+    private fun JsonElement?.longValueOrNull(): Long? =
+        (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.longOrNull
+
+    private fun JsonElement?.boolValueOrNull(): Boolean? =
+        (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.booleanOrNull
 
     override suspend fun getForegroundInfo(): ForegroundInfo = createForegroundInfo()
 
@@ -48,12 +62,16 @@ class CloudSyncWorker(
 
         val pendingDao = database.pendingOperationDao()
         val pendingOps = pendingDao.findByState(PendingOperationDao.STATE_PENDING)
-        if (pendingOps.isEmpty()) {
+        val retryableFailedOps =
+            pendingDao.findByState(PendingOperationDao.STATE_FAILED)
+                .filter { it.attemptCount < MAX_RETRY_ATTEMPTS }
+        val opsToRun = pendingOps + retryableFailedOps
+        if (opsToRun.isEmpty()) {
             return Result.success()
         }
 
         var hadRetryableFailure = false
-        for (op in pendingOps) {
+        for (op in opsToRun) {
             val outcome = executePendingOperation(op)
             if (outcome.isSuccess) {
                 pendingDao.recordAttempt(
@@ -67,7 +85,9 @@ class CloudSyncWorker(
                     state = PendingOperationDao.STATE_FAILED,
                     at = System.currentTimeMillis(),
                 )
-                hadRetryableFailure = true
+                if (op.attemptCount + 1 < MAX_RETRY_ATTEMPTS) {
+                    hadRetryableFailure = true
+                }
             }
         }
         return if (hadRetryableFailure) Result.retry() else Result.success()
@@ -77,24 +97,75 @@ class CloudSyncWorker(
         val account =
             database.accountDao().findById(op.accountId)
                 ?: return kotlin.Result.failure(IllegalStateException("Account missing"))
-        val tokenRow =
-            database.accountDao().findCurrentToken(op.accountId)
-                ?: return kotlin.Result.failure(IllegalStateException("Token missing"))
-        val decrypted =
-            runCatching { tokenVault.decrypt(tokenRow) }
+        if (account.provider != ProviderId.GOOGLE_DRIVE.value) {
+            return kotlin.Result.failure(IllegalStateException("Unsupported provider ${account.provider}"))
+        }
+        val initialToken =
+            resolveValidAccessToken(op.accountId, forceRefresh = false)
                 .getOrElse { err -> return kotlin.Result.failure(err) }
 
-        val providerId =
-            runCatching { ProviderId(account.provider) }
-                .getOrDefault(ProviderId.GOOGLE_DRIVE)
         val cloudProvider =
             HttpCloudProvider(
-                providerId = providerId,
+                providerId = ProviderId.GOOGLE_DRIVE,
                 httpClient = httpClient,
-                tokenProvider = { kotlin.Result.success(decrypted.accessToken) },
+                tokenProvider = { resolveValidAccessToken(op.accountId, forceRefresh = false) },
                 quotaGovernor = quotaGovernor,
+                tokenRefresher = { acctId -> resolveValidAccessToken(acctId.value, forceRefresh = true) },
             )
+        check(initialToken.isNotBlank()) { "Access token is blank" }
         return dispatchOperation(cloudProvider, op)
+    }
+
+    private suspend fun resolveValidAccessToken(
+        accountId: Long,
+        forceRefresh: Boolean,
+    ): kotlin.Result<String> {
+        val localAccountId = LocalAccountId(accountId)
+        return tokenVault.refreshMutexFor(localAccountId).withLock {
+            val tokenRow =
+                database.accountDao().findCurrentToken(accountId)
+                    ?: return@withLock kotlin.Result.failure(IllegalStateException("Token missing"))
+            val decrypted =
+                runCatching { tokenVault.decrypt(tokenRow) }
+                    .getOrElse { err -> return@withLock kotlin.Result.failure(err) }
+
+            val now = System.currentTimeMillis()
+            val expiresAt = decrypted.expiresAtEpochMillis ?: 0L
+            val expiredOrExpiring = expiresAt in 1..(now + TOKEN_REFRESH_LEAD_MILLIS)
+            if (!forceRefresh && !expiredOrExpiring) {
+                return@withLock kotlin.Result.success(decrypted.accessToken)
+            }
+            val refreshToken =
+                decrypted.refreshToken?.takeIf { it.isNotBlank() }
+                    ?: return@withLock if (forceRefresh) {
+                        kotlin.Result.failure(IllegalStateException("Refresh token unavailable"))
+                    } else {
+                        kotlin.Result.success(decrypted.accessToken)
+                    }
+
+            val raw = oauthClient.refreshToken(ProviderId.GOOGLE_DRIVE.value, refreshToken)
+            val parsed = runCatching { json.parseToJsonElement(raw).jsonObject }.getOrNull()
+            if (parsed == null || parsed["ok"].boolValueOrNull() != true) {
+                val msg = parsed?.get("error").stringOrNull() ?: "OAuth refresh failed"
+                return@withLock kotlin.Result.failure(IllegalStateException(msg))
+            }
+            val newAccess = parsed["accessToken"].stringOrNull().orEmpty()
+            if (newAccess.isBlank()) {
+                return@withLock kotlin.Result.failure(IllegalStateException("Empty refreshed token"))
+            }
+            val newRefresh = parsed["refreshToken"].stringOrNull()?.takeIf { it.isNotBlank() } ?: refreshToken
+            val expiresSec = parsed["expiresInSeconds"].longValueOrNull() ?: DEFAULT_EXPIRES_SEC
+            val updatedPayload =
+                DecryptedTokenPayload(
+                    accessToken = newAccess,
+                    refreshToken = newRefresh,
+                    expiresAtEpochMillis = now + expiresSec * MILLIS_PER_SECOND,
+                    grantedScopes = decrypted.grantedScopes,
+                )
+            val encrypted = tokenVault.encrypt(localAccountId, updatedPayload, now)
+            database.accountDao().rotateToken(encrypted)
+            kotlin.Result.success(newAccess)
+        }
     }
 
     private suspend fun dispatchOperation(
@@ -140,7 +211,7 @@ class CloudSyncWorker(
         targetFileId: ProviderFileId?,
         payloadObj: JsonObject?,
     ): kotlin.Result<Unit> {
-        val newName = payloadObj?.get("newName")?.jsonPrimitive?.content.orEmpty()
+        val newName = payloadObj?.get("newName").stringOrNull().orEmpty()
         if (targetFileId == null || newName.isBlank()) {
             return kotlin.Result.failure(IllegalArgumentException("Missing rename arguments"))
         }
@@ -158,7 +229,7 @@ class CloudSyncWorker(
             val action = if (isMove) "move" else "copy"
             return kotlin.Result.failure(IllegalArgumentException("Missing fileId for $action"))
         }
-        val destId = payloadObj?.get("targetParentId")?.jsonPrimitive?.content?.let(::ProviderFileId)
+        val destId = payloadObj?.get("targetParentId").stringOrNull()?.takeIf { it.isNotBlank() }?.let(::ProviderFileId)
         val result =
             if (isMove) {
                 provider.move(accountId, targetFileId, destId)
@@ -174,7 +245,7 @@ class CloudSyncWorker(
         parentFolderId: ProviderFileId?,
         payloadObj: JsonObject?,
     ): kotlin.Result<Unit> {
-        val name = payloadObj?.get("name")?.jsonPrimitive?.content.orEmpty()
+        val name = payloadObj?.get("name").stringOrNull().orEmpty()
         if (name.isBlank()) {
             return kotlin.Result.failure(IllegalArgumentException("Missing folder name"))
         }
@@ -197,8 +268,8 @@ class CloudSyncWorker(
         val notification =
             NotificationCompat.Builder(applicationContext, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_upload)
-                .setContentTitle("Unified Cloud File Manager")
-                .setContentText("Synchronizing queued cloud operations")
+                .setContentTitle("DriveHub Manager")
+                .setContentText("Synchronizing queued Google Drive operations")
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .build()
@@ -222,7 +293,7 @@ class CloudSyncWorker(
             val channel =
                 NotificationChannel(
                     CHANNEL_ID,
-                    "Cloud Synchronization",
+                    "Drive Synchronization",
                     NotificationManager.IMPORTANCE_LOW,
                 )
             manager.createNotificationChannel(channel)
@@ -233,5 +304,9 @@ class CloudSyncWorker(
         private const val TAG = "CloudSyncWorker"
         private const val CHANNEL_ID = "ucfm_sync_channel"
         private const val NOTIFICATION_ID = 4001
+        private const val MAX_RETRY_ATTEMPTS = 5
+        private const val TOKEN_REFRESH_LEAD_MILLIS = 60_000L
+        private const val DEFAULT_EXPIRES_SEC = 3600L
+        private const val MILLIS_PER_SECOND = 1000L
     }
 }

@@ -17,11 +17,11 @@ import okhttp3.MultipartBody
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.InputStream
 
 internal data class ProviderEndpoints(
     val providerId: ProviderId,
     val apiBaseUrl: String,
-    val contentBaseUrl: String,
     val uploadBaseUrl: String,
 )
 
@@ -31,83 +31,50 @@ internal data class UploadRequestSpec(
     val parentFolderId: ProviderFileId?,
     val name: String,
     val mimeType: String,
-    val source: java.io.InputStream,
+    val source: InputStream,
     val sizeBytes: Long?,
     val onProgress: ProgressSink?,
 )
 
 /**
- * Provider-specific endpoint builders split from [MultiCloudRequestBuilder] so each
+ * Google Drive v3 request helpers split from [MultiCloudRequestBuilder] so each
  * file stays compact and respects Detekt's function-count limits.
  */
 internal object MultiCloudProviderRequests {
     private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
-    const val SINGLE_FILE_FIELDS =
-        "id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,trashed,starred,ownedByMe"
+    const val SINGLE_FILE_FIELDS = DriveFields.FILE_METADATA
     val JSON_MEDIA_TYPE: MediaType = "application/json; charset=utf-8".toMediaType()
+    private val RELATED_MEDIA_TYPE: MediaType = "multipart/related".toMediaType()
 
-    fun buildOneDriveUpload(
-        apiBaseUrl: String,
-        token: String,
-        parentFolderId: ProviderFileId?,
-        name: String,
-        streamingBody: RequestBody,
-    ): Request {
-        val targetUrl =
-            if (parentFolderId == null || parentFolderId.value == "root") {
-                "$apiBaseUrl/root:/$name:/content"
-            } else {
-                "$apiBaseUrl/items/${parentFolderId.value}:/$name:/content"
-            }
-        return Request.Builder()
-            .url(targetUrl)
-            .header("Authorization", "Bearer $token")
-            .put(streamingBody)
-            .build()
-    }
-
-    fun buildDropboxUpload(
-        contentBaseUrl: String,
-        token: String,
-        parentFolderId: ProviderFileId?,
-        name: String,
-        streamingBody: RequestBody,
-    ): Request {
-        val arg =
-            buildJsonObject {
-                put("path", "${dropboxParentPrefix(parentFolderId)}/$name")
-                put("mode", "add")
-                put("autorename", true)
-            }.toString()
-        return Request.Builder()
-            .url("$contentBaseUrl/files/upload")
-            .header("Authorization", "Bearer $token")
-            .header("Dropbox-API-Arg", arg)
-            .header("Content-Type", "application/octet-stream")
-            .post(streamingBody)
-            .build()
-    }
-
-    fun buildBoxUpload(
+    fun buildDriveUpload(
         uploadBaseUrl: String,
         token: String,
         parentFolderId: ProviderFileId?,
         name: String,
+        mimeType: String,
         streamingBody: RequestBody,
     ): Request {
-        val attrs =
+        val metadata =
             buildJsonObject {
                 put("name", name)
-                put("parent", buildJsonObject { put("id", parentFolderId?.value ?: "0") })
+                put("mimeType", mimeType)
+                if (parentFolderId != null) {
+                    put("parents", buildJsonArray { add(JsonPrimitive(parentFolderId.value)) })
+                }
             }.toString()
         val multipart =
             MultipartBody.Builder()
-                .setType(MultipartBody.FORM)
-                .addFormDataPart("attributes", attrs)
-                .addFormDataPart("file", name, streamingBody)
+                .setType(RELATED_MEDIA_TYPE)
+                .addPart(metadata.toRequestBody(JSON_MEDIA_TYPE))
+                .addPart(streamingBody)
+                .build()
+        val url =
+            "$uploadBaseUrl/files".toHttpUrl().newBuilder()
+                .addQueryParameter("uploadType", "multipart")
+                .addQueryParameter("fields", SINGLE_FILE_FIELDS)
                 .build()
         return Request.Builder()
-            .url("$uploadBaseUrl/files/content")
+            .url(url)
             .header("Authorization", "Bearer $token")
             .post(multipart)
             .build()
@@ -159,15 +126,10 @@ internal object MultiCloudProviderRequests {
         query: FileQuery,
     ): Request {
         val parentId = query.parentFolderId
-        val parentClause =
-            if (parentId != null) {
-                "'${parentId.value}' in parents"
-            } else {
-                "'root' in parents"
-            }
+        val escapedParent = (parentId?.value ?: "root").replace("'", "\\'")
         val urlBuilder =
             "$apiBaseUrl/files".toHttpUrl().newBuilder()
-                .addQueryParameter("q", "$parentClause and trashed = false")
+                .addQueryParameter("q", "'$escapedParent' in parents and trashed = false")
                 .addQueryParameter("corpora", DriveFields.CORPORA_USER)
                 .addQueryParameter("spaces", DriveFields.SPACES_DRIVE)
                 .addQueryParameter("pageSize", query.pageSize.toString())
@@ -176,82 +138,22 @@ internal object MultiCloudProviderRequests {
         return getRequest(urlBuilder.build().toString(), token)
     }
 
-    fun buildOneDriveList(
+    fun buildDriveRecent(
         apiBaseUrl: String,
         token: String,
-        query: FileQuery,
+        limit: Int,
     ): Request {
-        val parentId = query.parentFolderId
+        val boundedLimit = limit.coerceIn(FileQuery.MIN_PAGE_SIZE, FileQuery.MAX_PAGE_SIZE)
         val url =
-            query.pageToken
-                ?: if (parentId == null || parentId.value == "root") {
-                    "$apiBaseUrl/root/children?\$top=${query.pageSize}"
-                } else {
-                    "$apiBaseUrl/items/${parentId.value}/children?\$top=${query.pageSize}"
-                }
-        return getRequest(url, token)
-    }
-
-    fun buildDropboxList(
-        apiBaseUrl: String,
-        token: String,
-        query: FileQuery,
-    ): Request {
-        val isContinue = query.pageToken != null
-        val payload =
-            if (isContinue) {
-                buildJsonObject { put("cursor", query.pageToken) }
-            } else {
-                val path = query.parentFolderId?.value?.takeIf { it != "root" }.orEmpty()
-                buildJsonObject {
-                    put("path", path)
-                    put("limit", query.pageSize)
-                }
-            }
-        val suffix = if (isContinue) "list_folder/continue" else "list_folder"
-        return postJson("$apiBaseUrl/files/$suffix", token, payload.toString())
-    }
-
-    fun buildBoxList(
-        apiBaseUrl: String,
-        token: String,
-        query: FileQuery,
-    ): Request {
-        val folderId = query.parentFolderId?.value ?: "0"
-        val urlBuilder =
-            "$apiBaseUrl/folders/$folderId/items".toHttpUrl().newBuilder()
-                .addQueryParameter("limit", query.pageSize.toString())
-                .addQueryParameter("fields", "id,name,size,modified_at,type,parent,item_status")
-        query.pageToken?.let { urlBuilder.addQueryParameter("offset", it) }
-        return getRequest(urlBuilder.build().toString(), token)
-    }
-
-    fun buildOneDriveSearch(
-        apiBaseUrl: String,
-        token: String,
-        query: SearchQuery,
-    ): Request {
-        val escaped = query.text.replace("'", "''")
-        val targetUrl = query.pageToken ?: "$apiBaseUrl/root/search(q='$escaped')?\$top=${query.pageSize}"
-        return getRequest(targetUrl, token)
-    }
-
-    fun buildDropboxSearch(
-        apiBaseUrl: String,
-        token: String,
-        query: SearchQuery,
-    ): Request {
-        val payload =
-            if (query.pageToken != null) {
-                buildJsonObject { put("cursor", query.pageToken) }
-            } else {
-                buildJsonObject {
-                    put("query", query.text)
-                    put("options", buildJsonObject { put("max_results", query.pageSize) })
-                }
-            }
-        val path = if (query.pageToken != null) "continue_v2" else "search_v2"
-        return postJson("$apiBaseUrl/files/$path", token, payload.toString())
+            "$apiBaseUrl/files".toHttpUrl().newBuilder()
+                .addQueryParameter("q", "trashed = false and mimeType != '$FOLDER_MIME_TYPE'")
+                .addQueryParameter("orderBy", "viewedByMeTime desc,modifiedTime desc")
+                .addQueryParameter("corpora", DriveFields.CORPORA_USER)
+                .addQueryParameter("spaces", DriveFields.SPACES_DRIVE)
+                .addQueryParameter("pageSize", boundedLimit.toString())
+                .addQueryParameter("fields", DriveFields.FILE_LIST)
+                .build()
+        return getRequest(url.toString(), token)
     }
 
     fun buildDriveSearch(
@@ -259,7 +161,7 @@ internal object MultiCloudProviderRequests {
         token: String,
         query: SearchQuery,
     ): Request {
-        val escapedName = query.text.replace("'", "\\'")
+        val escapedName = query.text.replace("\\", "\\\\").replace("'", "\\'")
         val urlBuilder =
             "$apiBaseUrl/files".toHttpUrl().newBuilder()
                 .addQueryParameter("q", "name contains '$escapedName' and trashed = false")
@@ -270,9 +172,6 @@ internal object MultiCloudProviderRequests {
         query.pageToken?.let { urlBuilder.addQueryParameter("pageToken", it) }
         return getRequest(urlBuilder.build().toString(), token)
     }
-
-    fun dropboxParentPrefix(parentFolderId: ProviderFileId?): String =
-        parentFolderId?.value?.trimEnd('/')?.takeIf { it.isNotEmpty() && it != "root" }.orEmpty()
 
     fun getRequest(
         url: String,
@@ -314,16 +213,5 @@ internal object MultiCloudProviderRequests {
             .url(url)
             .header("Authorization", "Bearer $token")
             .patch(jsonBody.toRequestBody(JSON_MEDIA_TYPE))
-            .build()
-
-    fun putJson(
-        url: String,
-        token: String,
-        jsonBody: String,
-    ): Request =
-        Request.Builder()
-            .url(url)
-            .header("Authorization", "Bearer $token")
-            .put(jsonBody.toRequestBody(JSON_MEDIA_TYPE))
             .build()
 }

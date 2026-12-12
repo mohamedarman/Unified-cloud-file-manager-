@@ -67,8 +67,7 @@ object DriveFields {
      * what makes a forced scope downgrade degrade instead of break.
      */
     const val FILE_METADATA =
-        "files(" +
-            "id," +
+        "id," +
             "name," +
             "mimeType," +
             "size," +
@@ -84,8 +83,7 @@ object DriveFields {
             "capabilities/canRename," +
             "capabilities/canTrash," +
             "capabilities/canDownload," +
-            "capabilities/canShare" +
-            ")"
+            "capabilities/canShare"
 
     /**
      * Fields for `about`, per `Architecture.md` §11.1.

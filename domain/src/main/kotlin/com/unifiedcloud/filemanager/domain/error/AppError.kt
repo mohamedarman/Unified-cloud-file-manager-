@@ -4,6 +4,13 @@ import com.unifiedcloud.filemanager.domain.model.FileRef
 import com.unifiedcloud.filemanager.domain.model.ProviderId
 
 /**
+ * Exception carrier so domain [AppError] values can travel through Kotlin [Result.failure].
+ */
+interface AppErrorCarrier {
+    val appError: AppError
+}
+
+/**
  * The single error currency of the domain layer.
  *
  * Providers map their own failures into this taxonomy at the boundary

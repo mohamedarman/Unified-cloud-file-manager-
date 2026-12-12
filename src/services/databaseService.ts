@@ -7,7 +7,7 @@ import {
   setDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { auth, db, isFirebaseConfigured } from '../firebase';
 import {
   AccountRef,
   AuditLogEntry,
@@ -55,13 +55,13 @@ export function handleFirestoreError(
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: auth?.currentUser?.uid,
+      email: auth?.currentUser?.email,
+      emailVerified: auth?.currentUser?.emailVerified,
+      isAnonymous: auth?.currentUser?.isAnonymous,
+      tenantId: auth?.currentUser?.tenantId,
       providerInfo:
-        auth.currentUser?.providerData.map((provider) => ({
+        auth?.currentUser?.providerData.map((provider) => ({
           providerId: provider.providerId,
           displayName: provider.displayName,
           email: provider.email,
@@ -90,7 +90,7 @@ function sanitizeForFirestore<T>(obj: T): T {
 }
 
 function getActiveFirestoreUid(logIfMissing = false, subPath = 'users/<unauthenticated>'): string | null {
-  const uid = auth.currentUser?.uid ?? null;
+  const uid = isFirebaseConfigured && auth ? auth.currentUser?.uid ?? null : null;
   if (!uid && logIfMissing) {
     handleFirestoreError(
       new Error('Firestore operation rejected: no active Firebase Auth uid.'),
@@ -103,18 +103,30 @@ function getActiveFirestoreUid(logIfMissing = false, subPath = 'users/<unauthent
 
 function requireActiveFirestoreUid(subPath: string): string {
   const uid = getActiveFirestoreUid(true, subPath);
-  if (!uid) {
+  if (!uid || !db) {
     throw new Error(`Firestore write rejected for ${subPath}: user is not authenticated with Firebase.`);
   }
   return uid;
 }
 
 function encodeDocId(rawKey: string): string {
-  return rawKey.replace(/[/:.#$[\]]/g, '_');
+  return encodeURIComponent(rawKey).replace(/\./g, '%2E');
+}
+
+async function deleteDocsInBatches(docRefs: Array<ReturnType<typeof doc>>): Promise<void> {
+  const BATCH_LIMIT = 400;
+  for (let i = 0; i < docRefs.length; i += BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    docRefs.slice(i, i + BATCH_LIMIT).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
 }
 
 export const databaseService = {
   async testConnection(): Promise<boolean> {
+    if (!isFirebaseConfigured || !db) {
+      return false;
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       console.warn('Browser is offline; Firestore will sync when connectivity returns.');
       return false;
@@ -159,12 +171,13 @@ export const databaseService = {
   },
 
   async loadUserWorkspace(): Promise<{
-    accounts?: AccountRef[];
-    files?: CloudFile[];
-    quotas?: Record<number, QuotaUsage>;
+    hasRemoteData: boolean;
+    accounts: AccountRef[];
+    files: CloudFile[];
+    quotas: Record<number, QuotaUsage>;
     capabilities?: Record<number, ProviderCapabilities>;
-    operations?: PendingOperation[];
-    auditLogs?: AuditLogEntry[];
+    operations: PendingOperation[];
+    auditLogs: AuditLogEntry[];
   } | null> {
     const uid = getActiveFirestoreUid();
     if (!uid) return null;
@@ -178,50 +191,43 @@ export const databaseService = {
         getDocs(collection(db, 'users', uid, 'auditLogs')),
       ]);
 
-      const result: {
-        accounts?: AccountRef[];
-        files?: CloudFile[];
-        quotas?: Record<number, QuotaUsage>;
-        operations?: PendingOperation[];
-        auditLogs?: AuditLogEntry[];
-      } = {};
+      const accounts = accountsSnap.docs
+        .map((d) => d.data() as AccountRef)
+        .filter((a) => a.provider === 'GOOGLE_DRIVE')
+        .sort((a, b) => a.localId - b.localId);
 
-      if (!accountsSnap.empty) {
-        result.accounts = accountsSnap.docs
-          .map((d) => d.data() as AccountRef)
-          .sort((a, b) => a.localId - b.localId);
-      }
+      const files = filesSnap.docs
+        .map((d) => d.data() as CloudFile)
+        .filter((f) => f.ref?.provider === 'GOOGLE_DRIVE')
+        .sort((a, b) => b.modifiedTimeMillis - a.modifiedTimeMillis);
 
-      if (!filesSnap.empty) {
-        result.files = filesSnap.docs
-          .map((d) => d.data() as CloudFile)
-          .sort((a, b) => b.modifiedTimeMillis - a.modifiedTimeMillis);
-      }
+      const quotas: Record<number, QuotaUsage> = {};
+      quotasSnap.docs.forEach((d) => {
+        const data = d.data() as QuotaUsage;
+        if (typeof data.accountId === 'number' && data.providerId === 'GOOGLE_DRIVE') {
+          quotas[data.accountId] = data;
+        }
+      });
 
-      if (!quotasSnap.empty) {
-        const quotasMap: Record<number, QuotaUsage> = {};
-        quotasSnap.docs.forEach((d) => {
-          const data = d.data() as QuotaUsage;
-          if (typeof data.accountId === 'number') {
-            quotasMap[data.accountId] = data;
-          }
-        });
-        result.quotas = quotasMap;
-      }
+      const operations = opsSnap.docs
+        .map((d) => d.data() as PendingOperation)
+        .sort((a, b) => b.createdAt - a.createdAt);
 
-      if (!opsSnap.empty) {
-        result.operations = opsSnap.docs
-          .map((d) => d.data() as PendingOperation)
-          .sort((a, b) => b.createdAt - a.createdAt);
-      }
+      const auditLogs = logsSnap.docs
+        .map((d) => d.data() as AuditLogEntry)
+        .sort((a, b) => b.timestamp - a.timestamp);
 
-      if (!logsSnap.empty) {
-        result.auditLogs = logsSnap.docs
-          .map((d) => d.data() as AuditLogEntry)
-          .sort((a, b) => b.timestamp - a.timestamp);
-      }
+      const hasRemoteData =
+        !accountsSnap.empty || !filesSnap.empty || !quotasSnap.empty || !opsSnap.empty || !logsSnap.empty;
 
-      return result;
+      return {
+        hasRemoteData,
+        accounts,
+        files,
+        quotas,
+        operations,
+        auditLogs,
+      };
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, `users/${uid}`);
       return null;
@@ -252,11 +258,46 @@ export const databaseService = {
     const uid = requireActiveFirestoreUid(`users/<unauthenticated>/accounts/${accountId}`);
     const accountPath = `users/${uid}/accounts/${accountId}`;
     try {
-      await deleteDoc(doc(db, 'users', uid, 'accounts', String(accountId)));
-      await deleteDoc(doc(db, 'users', uid, 'quotas', String(accountId)));
+      const [filesSnap, opsSnap, logsSnap] = await Promise.all([
+        getDocs(collection(db, 'users', uid, 'files')),
+        getDocs(collection(db, 'users', uid, 'operations')),
+        getDocs(collection(db, 'users', uid, 'auditLogs')),
+      ]);
+      const refsToDelete: Array<ReturnType<typeof doc>> = [
+        doc(db, 'users', uid, 'accounts', String(accountId)),
+        doc(db, 'users', uid, 'quotas', String(accountId)),
+      ];
+      filesSnap.docs.forEach((d) => {
+        const data = d.data() as Partial<CloudFile>;
+        if (data?.ref?.accountId === accountId) refsToDelete.push(d.ref);
+      });
+      opsSnap.docs.forEach((d) => {
+        const data = d.data() as Partial<PendingOperation>;
+        if (data?.accountId === accountId) refsToDelete.push(d.ref);
+      });
+      logsSnap.docs.forEach((d) => {
+        const data = d.data() as Partial<AuditLogEntry>;
+        if (data?.accountId === accountId) refsToDelete.push(d.ref);
+      });
+      await deleteDocsInBatches(refsToDelete);
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, accountPath);
       throw error;
+    }
+  },
+
+  async wipeUserWorkspace(): Promise<void> {
+    const uid = getActiveFirestoreUid();
+    if (!uid) return;
+    try {
+      const subcollections = ['accounts', 'files', 'quotas', 'operations', 'auditLogs'];
+      const snaps = await Promise.all(
+        subcollections.map((sub) => getDocs(collection(db, 'users', uid, sub)))
+      );
+      const refs = snaps.flatMap((snap) => snap.docs.map((d) => d.ref));
+      await deleteDocsInBatches(refs);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `users/${uid}`);
     }
   },
 

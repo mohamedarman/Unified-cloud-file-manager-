@@ -1,5 +1,6 @@
 package com.unifiedcloud.filemanager.data.security
 
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import com.unifiedcloud.filemanager.data.db.entity.TokenSetEntity
@@ -118,6 +119,12 @@ class KeystoreTokenVault(
                     keyGenerator.init(spec)
                     keyGenerator.generateKey()
                 }
-            }.getOrElse { fallbackJvmKey }
+            }.getOrElse { err ->
+                val isRealAndroidDevice = !Build.FINGERPRINT.isNullOrBlank() && Build.FINGERPRINT != "robolectric"
+                if (isRealAndroidDevice) {
+                    throw IllegalStateException("Android Keystore unavailable; refusing ephemeral key fallback", err)
+                }
+                fallbackJvmKey
+            }
     }
 }

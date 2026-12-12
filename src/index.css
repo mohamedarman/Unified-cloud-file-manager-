@@ -2,6 +2,39 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --dh-canvas: #F5F6FA;
+  --dh-surface: #FFFFFF;
+  --dh-surface-muted: #ECEFF6;
+  --dh-border: #DCE0EC;
+  --dh-border-strong: #C5CCE0;
+  --dh-text: #16181D;
+  --dh-text-secondary: #4D5361;
+  --dh-text-muted: #767D8C;
+  --dh-accent: #1E4DD8;
+  --dh-accent-hover: #173EB3;
+  --dh-accent-soft: #EBF0FC;
+  --dh-teal: #0E7C7B;
+  --dh-danger: #C83232;
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
+  --dh-canvas: #0B101B;
+  --dh-surface: #121928;
+  --dh-surface-muted: #192236;
+  --dh-border: #222C42;
+  --dh-border-strong: #32405E;
+  --dh-text: #EEF0F4;
+  --dh-text-secondary: #A6AFBE;
+  --dh-text-muted: #737D91;
+  --dh-accent: #5B8DEF;
+  --dh-accent-hover: #497DE6;
+  --dh-accent-soft: #172442;
+  --dh-teal: #2DD4BF;
+  --dh-danger: #F87171;
+}
+
 @layer base {
   html,
   body,
@@ -15,23 +48,47 @@
 
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    letter-spacing: -0.01em;
-    @apply transition-colors duration-150 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100;
+    letter-spacing: 0;
+    background-color: var(--dh-canvas);
+    color: var(--dh-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
   }
-  
-  h1, h2, h3, h4, h5, h6 {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    letter-spacing: -0.02em;
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: 'Outfit', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
 
-  code, kbd, samp, pre {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  code,
+  kbd,
+  samp,
+  pre,
+  .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
 }
 
-/* Custom scrollbars */
+/* Crisp focus indicator for keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--dh-accent);
+  outline-offset: 2px;
+}
+
+/* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -40,15 +97,15 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 9999px;
+  background: rgba(22, 24, 29, 0.16);
+  border-radius: 3px;
 }
 .dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: rgba(238, 240, 244, 0.16);
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(22, 24, 29, 0.28);
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: rgba(238, 240, 244, 0.28);
 }

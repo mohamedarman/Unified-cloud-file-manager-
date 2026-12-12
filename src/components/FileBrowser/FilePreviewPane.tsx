@@ -88,23 +88,21 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
 
   return (
     <div
-      className={`rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-900/5 dark:bg-slate-900 overflow-hidden transition-all duration-200 flex flex-col ${
-        isExpanded ? 'fixed inset-4 z-50 bg-white dark:bg-slate-900 shadow-2xl border-slate-300' : 'w-full'
+      className={`rounded-xl border border-[#16181D]/10 dark:border-[#EEF0F4]/10 bg-[#F5F6FA] dark:bg-[#121928] overflow-hidden transition-colors duration-150 flex flex-col ${
+        isExpanded ? 'fixed inset-4 z-50 bg-white dark:bg-[#121928] shadow-2xl border-[#16181D]/20 dark:border-[#EEF0F4]/20' : 'w-full'
       }`}
     >
       {/* Top Preview Control Bar */}
-      <div className="bg-slate-100/90 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+      <div className="bg-[#ECEEF4] dark:bg-[#182236] border-b border-[#16181D]/8 dark:border-[#EEF0F4]/8 px-3 py-2 flex items-center justify-between gap-2 text-[12px]">
         <div className="flex items-center gap-2 min-w-0">
-          <span
-            className={`text-[10px] font-bold font-mono px-2 py-0.5 rounded-md border uppercase tracking-wider ${meta.bgLightClass} ${meta.borderClass} ${meta.textColorClass}`}
-          >
+          <span className="font-mono font-medium text-[#5A606D] dark:text-[#9DA7BB]">
             {meta.badgeText}
           </span>
-          <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
-            {meta.label} Preview
+          <span className="font-medium text-[#16181D] dark:text-[#EEF0F4] truncate">
+            {meta.label} preview
           </span>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:inline">
-            {hasRealPreviewData ? '(Cached Content)' : '(No Local Bytes)'}
+          <span className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] hidden sm:inline">
+            {hasRealPreviewData ? '· Cached copy' : '· Metadata only'}
           </span>
         </div>
 
@@ -112,31 +110,31 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
         <div className="flex items-center gap-1">
           {isImage && Boolean(imageSrc) && (
             <>
-              <div className="flex items-center gap-0.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-0.5 text-slate-600 dark:text-slate-300">
+              <div className="flex items-center gap-0.5 bg-[#ffffff] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-md p-0.5 text-[#5A606D] dark:text-[#9DA7BB]">
                 <button
                   onClick={() => setZoom((z) => Math.max(50, z - 25))}
-                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded"
-                  title="Zoom Out"
+                  className="p-1 hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] rounded cursor-pointer"
+                  title="Zoom out"
                 >
-                  <ZoomOut className="w-3.5 h-3.5" />
+                  <ZoomOut className="w-3.5 h-3.5 stroke-[1.5]" />
                 </button>
-                <span className="px-1.5 text-[10px] font-mono text-slate-700 dark:text-slate-200 font-medium">
+                <span className="px-1.5 text-[12px] font-mono tabular-nums text-[#16181D] dark:text-[#EEF0F4] font-medium">
                   {zoom}%
                 </span>
                 <button
                   onClick={() => setZoom((z) => Math.min(200, z + 25))}
-                  className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded"
-                  title="Zoom In"
+                  className="p-1 hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] rounded cursor-pointer"
+                  title="Zoom in"
                 >
-                  <ZoomIn className="w-3.5 h-3.5" />
+                  <ZoomIn className="w-3.5 h-3.5 stroke-[1.5]" />
                 </button>
               </div>
               <button
                 onClick={() => setRotation((r) => (r + 90) % 360)}
-                className="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300"
+                className="p-1.5 bg-[#ffffff] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] border border-[#DCE0EC] dark:border-[#222C42] rounded-md text-[#5A606D] dark:text-[#9DA7BB] cursor-pointer"
                 title="Rotate 90°"
               >
-                <RotateCw className="w-3.5 h-3.5" />
+                <RotateCw className="w-3.5 h-3.5 stroke-[1.5]" />
               </button>
             </>
           )}
@@ -144,18 +142,18 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
           {realTextContent && (
             <button
               onClick={() => handleCopyText(realTextContent)}
-              className="flex items-center gap-1 px-2 py-1 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-200 font-medium transition"
-              title="Copy Content"
+              className="flex items-center gap-1 px-2 py-1 bg-[#ffffff] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] border border-[#DCE0EC] dark:border-[#222C42] rounded-md text-[#5A606D] dark:text-[#9DA7BB] font-medium transition-colors cursor-pointer"
+              title="Copy content"
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span className="text-emerald-700 dark:text-emerald-400 text-[10px]">Copied</span>
+                  <Check className="w-3.5 h-3.5 stroke-[1.5] text-[#16a34a]" />
+                  <span className="text-[#16a34a] text-[12px]">Copied</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5 text-slate-500" />
-                  <span className="text-[10px] hidden sm:inline">Copy</span>
+                  <Copy className="w-3.5 h-3.5 stroke-[1.5]" />
+                  <span className="text-[12px] hidden sm:inline">Copy</span>
                 </>
               )}
             </button>
@@ -163,13 +161,13 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
 
           <button
             onClick={() => setIsExpanded(!isExpanded)}
-            className="p-1.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-600 dark:text-slate-300"
-            title={isExpanded ? 'Minimize Preview' : 'Expand Preview'}
+            className="p-1.5 bg-[#ffffff] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] border border-[#DCE0EC] dark:border-[#222C42] rounded-md text-[#5A606D] dark:text-[#9DA7BB] cursor-pointer"
+            title={isExpanded ? 'Minimize preview' : 'Expand preview'}
           >
             {isExpanded ? (
-              <Minimize2 className="w-3.5 h-3.5" />
+              <Minimize2 className="w-3.5 h-3.5 stroke-[1.5]" />
             ) : (
-              <Maximize2 className="w-3.5 h-3.5" />
+              <Maximize2 className="w-3.5 h-3.5 stroke-[1.5]" />
             )}
           </button>
         </div>
@@ -177,7 +175,7 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
 
       {/* Main Preview Viewport */}
       <div
-        className={`relative overflow-auto flex items-center justify-center p-3 sm:p-4 bg-slate-900/[0.03] dark:bg-slate-950/60 ${
+        className={`relative overflow-auto flex items-center justify-center p-3 sm:p-4 bg-[#ECEEF4]/60 dark:bg-[#0B101B] ${
           isExpanded ? 'flex-1 min-h-[500px]' : 'h-72 sm:h-80'
         }`}
       >
@@ -191,7 +189,7 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
                 transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
                 transition: 'transform 0.15s ease-out',
               }}
-              className="max-h-full max-w-full object-contain rounded-lg shadow-sm"
+              className="max-h-full max-w-full object-contain rounded-lg"
             />
           </div>
         )}
@@ -201,42 +199,42 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
           <iframe
             src={file.contentDataUrl}
             title={file.name}
-            className="w-full h-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white"
+            className="w-full h-full rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-white"
           />
         )}
 
         {/* 3. REAL SPREADSHEET / CSV PREVIEW */}
         {isSpreadsheet && parsedCsvRows && (
-          <div className="w-full h-full flex flex-col bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
-            <div className="p-2 bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                <TableIcon className="w-4 h-4 text-emerald-600" />
-                <span>CSV Table Preview</span>
+          <div className="w-full h-full flex flex-col bg-[#ffffff] dark:bg-[#121928] rounded-lg border border-[#DCE0EC] dark:border-[#222C42] overflow-hidden">
+            <div className="p-2.5 bg-[#F5F6FA] dark:bg-[#0B101B] border-b border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-between text-[12px]">
+              <span className="font-medium text-[#16181D] dark:text-[#EEF0F4] flex items-center gap-1.5">
+                <TableIcon className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
+                <span>CSV preview</span>
               </span>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[12px] font-mono tabular-nums text-[#5A606D] dark:text-[#9DA7BB]">
                 {parsedCsvRows.length} rows
               </span>
             </div>
             <div className="flex-1 overflow-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full text-left border-collapse text-[12px]">
                 <thead>
-                  <tr className="bg-slate-100/80 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 uppercase font-mono">
-                    <th className="p-2 border-r border-slate-200 dark:border-slate-700 w-8 text-center">#</th>
+                  <tr className="bg-[#F5F6FA] dark:bg-[#0B101B] border-b border-[#DCE0EC] dark:border-[#222C42] text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] font-mono">
+                    <th className="p-2 border-r border-[#DCE0EC] dark:border-[#222C42] w-8 text-center">#</th>
                     {parsedCsvRows[0].map((header, hIdx) => (
-                      <th key={hIdx} className="p-2 border-r border-slate-200 dark:border-slate-700">
+                      <th key={hIdx} className="p-2 border-r border-[#DCE0EC] dark:border-[#222C42]">
                         {header}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-[11px]">
+                <tbody className="divide-y divide-[#DCE0EC] dark:divide-[#222C42] font-mono text-[12px]">
                   {parsedCsvRows.slice(1).map((row, rIdx) => (
                     <tr key={rIdx}>
-                      <td className="p-2 text-center text-slate-400 bg-slate-50 dark:bg-slate-850">
+                      <td className="p-2 text-center text-[#5A606D] dark:text-[#9DA7BB] bg-[#F5F6FA] dark:bg-[#0B101B]">
                         {rIdx + 1}
                       </td>
                       {row.map((cell, cIdx) => (
-                        <td key={cIdx} className="p-2 text-slate-700 dark:text-slate-300">
+                        <td key={cIdx} className="p-2 text-[#16181D] dark:text-[#EEF0F4]">
                           {cell}
                         </td>
                       ))}
@@ -250,37 +248,37 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
 
         {/* 4. REAL CODE & TEXT DOCUMENT PREVIEW */}
         {isTextOrCode && !isPdf && !isSpreadsheet && realTextContent && (
-          <div className="w-full h-full flex flex-col bg-slate-900 rounded-xl overflow-hidden shadow-lg border border-slate-800 text-slate-200">
-            <div className="bg-slate-950 px-3 py-1.5 border-b border-slate-800 flex items-center justify-between text-xs">
+          <div className="w-full h-full flex flex-col bg-[#0B101B] rounded-lg overflow-hidden border border-[#222C42] text-[#EEF0F4]">
+            <div className="bg-[#0B101B] px-3 py-2 border-b border-[#222C42] flex items-center justify-between text-[12px]">
               <div className="flex items-center gap-2">
-                <FileCode className="w-3.5 h-3.5 text-indigo-400" />
-                <span className="font-mono text-[11px] text-slate-300">{file.name}</span>
+                <FileCode className="w-3.5 h-3.5 stroke-[1.5] text-[#9DA7BB]" />
+                <span className="font-mono text-[12px] text-[#EEF0F4]">{file.name}</span>
               </div>
 
               <div className="flex items-center gap-2">
                 <div className="relative flex items-center">
-                  <Search className="w-3 h-3 text-slate-500 absolute left-2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 stroke-[1.5] text-[#9DA7BB] absolute left-2 pointer-events-none" />
                   <input
                     type="text"
                     value={textSearch}
                     onChange={(e) => setTextSearch(e.target.value)}
                     placeholder="Find in file..."
-                    className="pl-6 pr-2 py-0.5 bg-slate-900 border border-slate-700 rounded-md text-[10px] text-slate-200 outline-none focus:border-blue-500 w-28 sm:w-36"
+                    className="pl-7 pr-2 py-0.5 bg-[#0B101B] border border-[#222C42] rounded-md text-[12px] text-[#EEF0F4] outline-none focus:border-[#1E4DD8] w-28 sm:w-36"
                   />
                 </div>
-                <span className="text-[10px] font-mono text-slate-500 hidden sm:inline">
+                <span className="text-[12px] font-mono tabular-nums text-[#9DA7BB] hidden sm:inline">
                   {textLines.length} lines
                 </span>
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto p-3 font-mono text-[11px] leading-relaxed select-text space-y-0.5">
+            <div className="flex-1 overflow-auto p-3 font-mono text-[12px] leading-relaxed select-text space-y-0.5">
               {filteredLines.map((line, idx) => (
-                <div key={idx} className="flex items-start gap-3 hover:bg-slate-800/40 px-1 rounded">
-                  <span className="text-slate-600 w-6 text-right shrink-0 select-none text-[10px]">
+                <div key={idx} className="flex items-start gap-3 hover:bg-[#1f1f24] px-1 rounded">
+                  <span className="text-[#66666d] w-6 text-right shrink-0 select-none text-[12px]">
                     {idx + 1}
                   </span>
-                  <span className="text-slate-300 break-all whitespace-pre-wrap">
+                  <span className="text-[#EEF0F4] break-all whitespace-pre-wrap">
                     {line || ' '}
                   </span>
                 </div>
@@ -291,16 +289,16 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
 
         {/* 5. REAL AUDIO PREVIEW */}
         {isAudio && file.contentDataUrl && (
-          <div className="w-full max-w-md bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+          <div className="w-full max-w-md bg-[#ffffff] dark:bg-[#121928] p-5 rounded-xl border border-[#DCE0EC] dark:border-[#222C42] space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm">
-                <Volume2 className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-lg bg-[#16181D] dark:bg-[#EEF0F4] text-[#ffffff] dark:text-[#16181D] flex items-center justify-center">
+                <Volume2 className="w-5 h-5 stroke-[1.5]" />
               </div>
               <div className="min-w-0">
-                <h4 className="font-bold text-slate-900 dark:text-white text-sm truncate">
+                <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm truncate">
                   {file.name}
                 </h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-[12px] font-mono tabular-nums text-[#5A606D] dark:text-[#9DA7BB]">
                   {humanReadableBytes(file.sizeBytes)}
                 </p>
               </div>
@@ -314,21 +312,19 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
           <video
             controls
             src={file.contentDataUrl}
-            className="max-h-full max-w-full rounded-lg shadow-sm"
+            className="max-h-full max-w-full rounded-lg"
           />
         )}
 
         {/* HONEST UNAVAILABLE STATE WHEN BYTES ARE NOT CACHED LOCALLY */}
         {!hasRealPreviewData && (
           <div className="text-center p-6 space-y-2">
-            <div
-              className={`w-14 h-14 rounded-2xl mx-auto flex items-center justify-center border ${meta.bgLightClass} ${meta.borderClass}`}
-            >
-              <FileText className={`w-7 h-7 ${meta.colorClass}`} />
+            <div className="w-12 h-12 rounded-xl mx-auto flex items-center justify-center border border-[#DCE0EC] dark:border-[#222C42] bg-[#ffffff] dark:bg-[#121928]">
+              <FileText className="w-6 h-6 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
             </div>
-            <p className="font-bold text-slate-800 dark:text-slate-100 text-sm">{file.name}</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">
-              Live preview content is not cached locally. Download the file or pin it offline from a connected provider account to inspect its contents.
+            <p className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">{file.name}</p>
+            <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] max-w-xs mx-auto leading-relaxed">
+              Live preview content is not cached locally. Download the file or pin it offline from the account to inspect its contents.
             </p>
           </div>
         )}

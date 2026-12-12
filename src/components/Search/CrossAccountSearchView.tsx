@@ -5,7 +5,6 @@ import {
   Layers,
   FileQuestion,
   Filter,
-  Sparkles,
   ArrowRight,
   ShieldAlert,
 } from 'lucide-react';
@@ -80,33 +79,37 @@ export const CrossAccountSearchView: React.FC<CrossAccountSearchViewProps> = ({
   }, [files, searchQuery, selectedProvider, selectedMimeType]);
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-28 sm:pb-28 space-y-5 bg-slate-50/50 dark:bg-slate-950 transition-colors">
+    <div className="flex-1 overflow-y-auto p-6 pb-28 space-y-6 bg-[#F5F6FA] dark:bg-[#0B101B] transition-colors duration-150">
       {/* Search Header */}
-      <div className="max-w-2xl mx-auto space-y-3">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight text-center">
-          Unified Multi-Cloud Search
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 text-center">
-          Instant cross-account recall across Google Drive, OneDrive, Dropbox, and Box
-        </p>
+      <div className="max-w-2xl mx-auto space-y-4">
+        <div className="text-center space-y-1">
+          <h1 className="font-display text-[28px] leading-[1.15] font-semibold tracking-[-0.02em] text-[#16181D] dark:text-[#EEF0F4]">
+            Cross-Gmail Drive search
+          </h1>
+          <p className="text-[14px] text-[#5A606D] dark:text-[#9DA7BB]">
+            Instant search across all linked Gmail Google Drive accounts
+          </p>
+        </div>
 
-        {/* Big Search Input */}
-        <div className="relative flex items-center shadow-xs">
-          <Search className="w-5 h-5 text-slate-400 absolute left-3.5 pointer-events-none" />
+        {/* Search Input */}
+        <div className="relative flex items-center">
+          <Search className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB] absolute left-3.5 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search across all connected cloud accounts..."
+            placeholder="Search files across Gmail Drives"
             autoFocus
-            className="w-full pl-11 pr-10 py-3 text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:border-blue-500 dark:focus:border-blue-500 rounded-2xl outline-none transition shadow-xs placeholder:text-slate-400 text-slate-900 dark:text-white"
+            className="w-full h-11 pl-10 pr-10 text-[14px] bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] focus:border-[#1E4DD8] dark:focus:border-[#5B8DEF] rounded-xl outline-none transition-colors duration-150 placeholder:text-[#8E95A2] dark:placeholder:text-[#7D879C] text-[#16181D] dark:text-[#EEF0F4]"
           />
           {searchQuery && (
             <button
+              type="button"
               onClick={() => setSearchQuery('')}
-              className="absolute right-3.5 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full"
+              aria-label="Clear search"
+              className="absolute right-3 p-1 text-[#5A606D] hover:text-[#16181D] dark:hover:text-[#EEF0F4] rounded-md cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4 stroke-[1.5]" />
             </button>
           )}
         </div>
@@ -114,13 +117,13 @@ export const CrossAccountSearchView: React.FC<CrossAccountSearchViewProps> = ({
         {/* Suggested Queries */}
         {!searchQuery && (
           <div className="pt-2 text-center">
-            <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium mr-2">Try searching:</span>
+            <span className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] font-medium mr-2">Suggestions:</span>
             <div className="inline-flex flex-wrap gap-1.5 justify-center mt-1">
               {suggestedQueries.map((q) => (
                 <button
                   key={q}
                   onClick={() => setSearchQuery(q)}
-                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-500 text-xs text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition shadow-2xs cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] hover:border-[#1E4DD8] dark:hover:border-[#5B8DEF] text-[12px] text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] transition-colors cursor-pointer"
                 >
                   {q}
                 </button>
@@ -131,18 +134,18 @@ export const CrossAccountSearchView: React.FC<CrossAccountSearchViewProps> = ({
 
         {/* Filters */}
         {searchQuery && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[12px]">
             {/* Provider Filter */}
             <div className="flex items-center gap-1.5 overflow-x-auto py-1">
               <button
                 onClick={() => setSelectedProvider('ALL')}
-                className={`px-2.5 py-1 rounded-lg font-medium transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg font-medium transition-colors cursor-pointer ${
                   selectedProvider === 'ALL'
-                    ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    ? 'bg-[#1E4DD8] dark:bg-[#5B8DEF] text-[#FFFFFF] dark:text-[#0B101B]'
+                    : 'bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] text-[#5A606D] dark:text-[#9DA7BB] hover:bg-[#ECEEF4] dark:hover:bg-[#182236]'
                 }`}
               >
-                All Providers ({accounts.length})
+                All accounts ({accounts.length})
               </button>
 
               {(Object.keys(PROVIDERS) as ProviderId[]).map((pId) => {
@@ -154,10 +157,10 @@ export const CrossAccountSearchView: React.FC<CrossAccountSearchViewProps> = ({
                   <button
                     key={pId}
                     onClick={() => setSelectedProvider(pId)}
-                    className={`px-2.5 py-1 rounded-lg font-medium transition flex items-center gap-1.5 cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
                       selectedProvider === pId
-                        ? 'bg-blue-600 text-white shadow-xs font-semibold'
-                        : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
+                        ? 'bg-[#1E4DD8] dark:bg-[#5B8DEF] text-[#FFFFFF] dark:text-[#0B101B]'
+                        : 'bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] text-[#5A606D] dark:text-[#9DA7BB] hover:bg-[#ECEEF4] dark:hover:bg-[#182236]'
                     }`}
                   >
                     <span
@@ -174,30 +177,30 @@ export const CrossAccountSearchView: React.FC<CrossAccountSearchViewProps> = ({
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setSelectedMimeType('ALL')}
-                className={`px-2 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
                   selectedMimeType === 'ALL'
-                    ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[#ECEEF4] dark:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4]'
+                    : 'text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
                 }`}
               >
-                All Types
+                All formats
               </button>
               <button
                 onClick={() => setSelectedMimeType('DOCS')}
-                className={`px-2 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
                   selectedMimeType === 'DOCS'
-                    ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[#ECEEF4] dark:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4]'
+                    : 'text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
                 }`}
               >
                 Docs
               </button>
               <button
                 onClick={() => setSelectedMimeType('MEDIA')}
-                className={`px-2 py-1 rounded-md text-[11px] font-medium transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
                   selectedMimeType === 'MEDIA'
-                    ? 'bg-slate-200 dark:bg-slate-800 text-slate-900 dark:text-white font-semibold'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[#ECEEF4] dark:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4]'
+                    : 'text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
                 }`}
               >
                 Media
@@ -210,21 +213,21 @@ export const CrossAccountSearchView: React.FC<CrossAccountSearchViewProps> = ({
       {/* Results View */}
       {searchQuery && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 px-1">
+          <div className="flex items-center justify-between text-[12px] text-[#5A606D] dark:text-[#9DA7BB] px-1">
             <span>
-              Found <strong>{searchResults.length}</strong> matching files across connected clouds
+              Found <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">{searchResults.length}</strong> matching files across Gmail Drives
             </span>
-            <span className="text-[11px] text-slate-400 dark:text-slate-500">
-              Provider fan-out with QuotaGovernor rate ceiling
+            <span className="text-[12px] text-[#8E95A2] dark:text-[#7D879C]">
+              Per-account query fan-out
             </span>
           </div>
 
           {searchResults.length === 0 ? (
-            <div className="p-12 text-center text-slate-400 dark:text-slate-500 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
-              <FileQuestion className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-              <p className="font-semibold text-slate-700 dark:text-slate-300 text-sm">No matching files found</p>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-                Try refining your search keyword or changing the provider filter.
+            <div className="p-12 text-center text-[#5A606D] dark:text-[#9DA7BB] bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42]">
+              <FileQuestion className="w-10 h-10 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C] mx-auto mb-2.5" />
+              <p className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-sm">No matching files found</p>
+              <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-0.5">
+                Try refining your search query or adjusting the format filter.
               </p>
             </div>
           ) : viewMode === 'grid' ? (
@@ -239,7 +242,7 @@ export const CrossAccountSearchView: React.FC<CrossAccountSearchViewProps> = ({
               ))}
             </div>
           ) : (
-            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+            <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] overflow-hidden">
               <table className="w-full text-left border-collapse">
                 <tbody>
                   {searchResults.map((file) => (

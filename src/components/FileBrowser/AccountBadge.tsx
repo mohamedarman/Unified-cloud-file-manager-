@@ -22,22 +22,24 @@ export const AccountBadge: React.FC<AccountBadgeProps> = ({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 font-medium shrink-0 text-slate-700 dark:text-slate-300 ${
-        size === 'sm' ? 'text-[11px]' : 'text-xs'
+      className={`inline-flex items-center gap-2 shrink-0 text-[#5A606D] dark:text-[#9DA7BB] ${
+        size === 'sm' ? 'text-[12px]' : 'text-[13px]'
       }`}
-      title={`Stored in ${provider?.name || 'Cloud'}: ${account.displayEmail}`}
+      title={`${provider?.name || 'Google Drive'}: ${account.displayEmail}`}
     >
       <span
-        className="w-1.5 h-1.5 rounded-full shrink-0"
+        className="w-2 h-2 rounded-full shrink-0"
         style={{ backgroundColor: account.color }}
       />
-      <span className="font-semibold text-slate-800 dark:text-slate-200">
+      <span className="font-medium text-[#16181D] dark:text-[#EEF0F4]">
         {account.badgeLabel}
       </span>
       {showEmail && (
         <>
-          <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
-          <span className="text-slate-400 dark:text-slate-500 font-normal hidden md:inline truncate max-w-[140px]">
+          <span className="text-[#9DA7BB] dark:text-[#52525b]" aria-hidden="true">
+            ·
+          </span>
+          <span className="text-[#5A606D] dark:text-[#9DA7BB] font-normal hidden md:inline truncate max-w-[160px]">
             {account.displayEmail}
           </span>
         </>

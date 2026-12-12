@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { X, FolderInput, Folder } from 'lucide-react';
+import { toast } from 'sonner';
 import { CloudFile } from '../../types';
 import { useFileManager } from '../../context/FileManagerContext';
+import { wouldMoveCreateFolderCycle } from '../../utils/fileManagerLogic';
 
 interface MoveModalProps {
   file: CloudFile;
@@ -11,95 +13,117 @@ interface MoveModalProps {
 export const MoveModal: React.FC<MoveModalProps> = ({ file, onClose }) => {
   const { files, moveFile } = useFileManager();
 
-  // Find candidate folders in the same account (cannot be self or inside self)
   const candidateFolders = files.filter(
     (f) =>
       f.ref.accountId === file.ref.accountId &&
       f.isFolder &&
       !f.isTrashed &&
-      f.ref.fileId !== file.ref.fileId
+      f.ref.fileId !== file.ref.fileId &&
+      (!file.isFolder ||
+        !wouldMoveCreateFolderCycle(
+          file.ref.fileId,
+          f.ref.fileId,
+          file.ref.accountId,
+          files
+        ))
   );
 
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(
     file.parentFolderId
   );
+  const [isMoving, setIsMoving] = useState(false);
 
-  const handleMove = (e: React.FormEvent) => {
+  const handleMove = async (e: React.FormEvent) => {
     e.preventDefault();
-    moveFile(file, selectedFolderId);
-    onClose();
+    setIsMoving(true);
+    try {
+      await moveFile(file, selectedFolderId);
+      onClose();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Unable to move item.');
+    } finally {
+      setIsMoving(false);
+    }
   };
 
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-[#16181D]/40 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 text-slate-900 dark:text-slate-100 transition-colors"
+        className="bg-[#ffffff] dark:bg-[#121928] rounded-xl max-w-md w-full border border-[#DCE0EC] dark:border-[#222C42] shadow-[0_24px_48px_rgba(23,23,23,0.16)] dark:shadow-[0_24px_48px_rgba(0,0,0,0.55)] p-5 space-y-4 text-[#16181D] dark:text-[#EEF0F4]"
       >
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <FolderInput className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-            <div>
-              <h3 className="font-semibold text-slate-900 dark:text-white text-sm">Move File</h3>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-xs">{file.name}</p>
+        <div className="flex items-center justify-between pb-3 border-b border-[#DCE0EC] dark:border-[#222C42]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <FolderInput className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB] shrink-0" />
+            <div className="min-w-0">
+              <h3 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">Move item</h3>
+              <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] truncate max-w-xs">
+                {file.name}
+              </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
-            <X className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close move modal"
+            className="p-1.5 rounded-lg text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] cursor-pointer"
+          >
+            <X className="w-4 h-4 stroke-[1.5]" />
           </button>
         </div>
 
         <form onSubmit={handleMove} className="space-y-4">
           <div>
-            <label className="text-xs font-semibold text-slate-700 block mb-1.5">
-              Select Destination in Account
+            <label className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] block mb-1.5">
+              Destination folder in account
             </label>
             <div className="space-y-1.5 max-h-60 overflow-y-auto">
               <div
                 onClick={() => setSelectedFolderId(null)}
-                className={`p-2.5 rounded-xl border text-xs cursor-pointer flex items-center gap-2 transition ${
+                className={`p-2.5 rounded-lg border text-[13px] cursor-pointer flex items-center gap-2 transition-colors ${
                   selectedFolderId === null
-                    ? 'border-blue-500 bg-blue-50/70 font-semibold text-blue-900'
-                    : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                    ? 'border-[#1E4DD8] bg-[#ECEEF4] dark:bg-[#182236] font-medium text-[#16181D] dark:text-[#EEF0F4]'
+                    : 'border-[#DCE0EC] dark:border-[#222C42] hover:bg-[#F5F6FA] dark:hover:bg-[#0B101B] text-[#5A606D] dark:text-[#9DA7BB]'
                 }`}
               >
-                <Folder className="w-4 h-4 text-slate-400" />
-                <span>Root / My Cloud Drive</span>
+                <Folder className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
+                <span>My Drive (Root)</span>
               </div>
 
               {candidateFolders.map((f) => (
                 <div
                   key={f.ref.fileId}
                   onClick={() => setSelectedFolderId(f.ref.fileId)}
-                  className={`p-2.5 rounded-xl border text-xs cursor-pointer flex items-center gap-2 transition ${
+                  className={`p-2.5 rounded-lg border text-[13px] cursor-pointer flex items-center gap-2 transition-colors ${
                     selectedFolderId === f.ref.fileId
-                      ? 'border-blue-500 bg-blue-50/70 font-semibold text-blue-900'
-                      : 'border-slate-200 hover:bg-slate-50 text-slate-700'
+                      ? 'border-[#1E4DD8] bg-[#ECEEF4] dark:bg-[#182236] font-medium text-[#16181D] dark:text-[#EEF0F4]'
+                      : 'border-[#DCE0EC] dark:border-[#222C42] hover:bg-[#F5F6FA] dark:hover:bg-[#0B101B] text-[#5A606D] dark:text-[#9DA7BB]'
                   }`}
                 >
-                  <Folder className="w-4 h-4 text-amber-500" />
+                  <Folder className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
                   <span className="truncate">{f.name}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DCE0EC] dark:border-[#222C42]">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 rounded-xl"
+              className="px-3.5 py-2 text-[13px] font-medium text-[#5A606D] dark:text-[#9DA7BB] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] rounded-lg cursor-pointer transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs transition"
+              disabled={isMoving}
+              className="px-4 py-2 text-[13px] font-medium bg-[#16181D] hover:bg-[#2a2a2a] dark:bg-[#EEF0F4] dark:hover:bg-[#d4d4d4] disabled:opacity-60 text-[#ffffff] dark:text-[#16181D] rounded-lg transition-colors cursor-pointer"
             >
-              Move Here
+              {isMoving ? 'Moving...' : 'Move here'}
             </button>
           </div>
         </form>

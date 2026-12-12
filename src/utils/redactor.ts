@@ -70,7 +70,7 @@ export const Redactor = {
   scrub(message: string): string {
     let result = message;
     for (const pattern of TOKEN_PATTERNS) {
-      result = result.replace(pattern, '<redacted-token>');
+      result = result.replace(pattern, '<redacted>');
     }
     return result;
   },

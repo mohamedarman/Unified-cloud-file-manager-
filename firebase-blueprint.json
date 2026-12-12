@@ -23,7 +23,7 @@
         "localId": { "type": "number" },
         "provider": {
           "type": "string",
-          "enum": ["GOOGLE_DRIVE", "ONE_DRIVE", "DROPBOX", "BOX"]
+          "enum": ["GOOGLE_DRIVE"]
         },
         "providerAccountId": { "type": "string" },
         "displayEmail": { "type": "string" },

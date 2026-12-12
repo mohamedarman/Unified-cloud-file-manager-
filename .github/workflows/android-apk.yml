@@ -3,10 +3,11 @@ name: Android Build APK
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -20,7 +21,7 @@ env:
 
 jobs:
   build-apk:
-    name: Build Debug APK
+    name: Build DriveHub Android APK
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -36,6 +37,15 @@ jobs:
           node-version: '24'
 
       - name: Install dependencies and build web assets
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN || vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID || vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET || vars.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID || vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID || vars.VITE_FIREBASE_APP_ID }}
+          VITE_FIREBASE_DATABASE_ID: ${{ secrets.FIREBASE_DATABASE_ID || vars.VITE_FIREBASE_DATABASE_ID || '(default)' }}
+          VITE_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID || vars.VITE_GOOGLE_OAUTH_CLIENT_ID }}
         run: |
           npm ci
           npm run lint
@@ -49,23 +59,36 @@ jobs:
         run: ./gradlew :verifyDomainPurity :scanProhibitedPhrasing :scanApkSecrets :verifySourceEncoding :data:kspDebugKotlin -PwarningsAsErrors=true
 
       - name: Run Unit Tests and Static Analysis
-        run: ./gradlew :domain:test testDebugUnitTest lintDebug detekt ktlintCheck -PwarningsAsErrors=true --continue
+        run: ./gradlew :domain:test :core:test :cloud:test :data:test :app:testDebugUnitTest lintDebug detekt ktlintCheck -PwarningsAsErrors=true --continue
 
       - name: Build Debug APK
         env:
-          ORG_GRADLE_PROJECT_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID }}
-          ORG_GRADLE_PROJECT_ONEDRIVE_CLIENT_ID: ${{ secrets.ONEDRIVE_CLIENT_ID }}
-          ORG_GRADLE_PROJECT_DROPBOX_CLIENT_ID: ${{ secrets.DROPBOX_CLIENT_ID }}
-          ORG_GRADLE_PROJECT_BOX_CLIENT_ID: ${{ secrets.BOX_CLIENT_ID }}
+          ORG_GRADLE_PROJECT_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID || vars.VITE_GOOGLE_OAUTH_CLIENT_ID }}
         run: |
           ./gradlew :app:assembleDebug -PwarningsAsErrors=true
           test -s app/build/outputs/apk/debug/app-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk drivehub-android-debug.apk
 
       - name: Upload Debug APK Artifact
         if: success()
         uses: actions/upload-artifact@v4.6.0
         with:
-          name: unified-cloud-file-manager-fixed-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: drivehub-android-apk
+          path: drivehub-android-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APK to GitHub Release (on tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${GITHUB_REF#refs/tags/}"
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" drivehub-android-debug.apk --clobber
+          else
+            gh release create "$TAG_NAME" drivehub-android-debug.apk \
+              --title "DriveHub Android $TAG_NAME" \
+              --notes "Google Drive multi-Gmail Android APK built automatically by GitHub Actions." \
+              --generate-notes
+          fi

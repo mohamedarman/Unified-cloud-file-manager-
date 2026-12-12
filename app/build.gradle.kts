@@ -25,21 +25,6 @@ android {
             "GOOGLE_OAUTH_CLIENT_ID",
             "\"${providers.gradleProperty("GOOGLE_OAUTH_CLIENT_ID").orElse("").get()}\"",
         )
-        buildConfigField(
-            "String",
-            "ONEDRIVE_CLIENT_ID",
-            "\"${providers.gradleProperty("ONEDRIVE_CLIENT_ID").orElse("").get()}\"",
-        )
-        buildConfigField(
-            "String",
-            "DROPBOX_CLIENT_ID",
-            "\"${providers.gradleProperty("DROPBOX_CLIENT_ID").orElse("").get()}\"",
-        )
-        buildConfigField(
-            "String",
-            "BOX_CLIENT_ID",
-            "\"${providers.gradleProperty("BOX_CLIENT_ID").orElse("").get()}\"",
-        )
 
         // SEC-14: debug logging is compiled out of release builds. The token
         // store is excluded from backup (Rules.md ST-5); a missing allowBackup
@@ -251,6 +236,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.core)

@@ -1,10 +1,5 @@
 import React from 'react';
-import {
-  ShieldCheck,
-  Command,
-  HelpCircle,
-  Cloud,
-} from 'lucide-react';
+import { Command, HelpCircle } from 'lucide-react';
 import { useFileManager } from '../../context/FileManagerContext';
 
 interface OperationalFooterProps {
@@ -16,69 +11,68 @@ export const OperationalFooter: React.FC<OperationalFooterProps> = ({
   onOpenCommandPalette,
   onOpenShortcuts,
 }) => {
-  const { setCurrentTab } = useFileManager();
+  const { accounts, setCurrentTab } = useFileManager();
 
   return (
-    <footer className="hidden md:flex items-center justify-between px-4 py-1.5 bg-slate-900 text-slate-400 border-t border-slate-800 text-[11px] font-mono select-none z-20 shrink-0">
-      {/* Left: App Status */}
-      <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 bg-emerald-400" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-          </span>
-          <span className="font-semibold text-slate-200">
-            Unified Cloud File Manager Active
-          </span>
-        </div>
+    <footer className="hidden md:flex h-9 items-center justify-between px-4 bg-[#F5F6FA] dark:bg-[#0B101B] text-[#5A606D] dark:text-[#9DA7BB] border-t border-[#16181D]/8 dark:border-[#EEF0F4]/8 text-[12px] font-mono select-none z-20 shrink-0 transition-colors duration-150">
+      {/* Status */}
+      <div className="flex items-center gap-2">
+        <span className="inline-block w-2 h-2 rounded-full bg-[#16a34a] dark:bg-[#4cc38a]" />
+        <span className="font-sans font-medium text-[#16181D] dark:text-[#EEF0F4]">
+          DriveHub
+        </span>
+        <span className="text-[#9DA7BB]">·</span>
+        <span className="tabular-nums">
+          {accounts.length} Gmail {accounts.length === 1 ? 'Drive' : 'Drives'} connected
+        </span>
       </div>
 
-      {/* Right: Legal & Keyboard Shortcuts */}
+      {/* Legal & Keyboard Shortcuts */}
       <div className="flex items-center gap-3">
-        {/* Legal Links */}
-        <div className="flex items-center gap-2 text-slate-400">
+        <div className="flex items-center gap-2 font-sans">
           <button
+            type="button"
             onClick={() => {
               if (typeof window !== 'undefined') window.location.hash = '#/privacy';
               setCurrentTab('legal');
             }}
-            className="hover:text-slate-200 transition cursor-pointer"
-            title="View Privacy Policy and Compliance"
+            className="hover:text-[#16181D] dark:hover:text-[#EEF0F4] transition-colors duration-150 cursor-pointer"
           >
             Privacy
           </button>
-          <span className="text-slate-700">·</span>
+          <span className="text-[#16181D]/20 dark:text-[#EEF0F4]/20">·</span>
           <button
+            type="button"
             onClick={() => {
               if (typeof window !== 'undefined') window.location.hash = '#/terms';
               setCurrentTab('legal');
             }}
-            className="hover:text-slate-200 transition cursor-pointer"
-            title="View Terms of Service"
+            className="hover:text-[#16181D] dark:hover:text-[#EEF0F4] transition-colors duration-150 cursor-pointer"
           >
             Terms
           </button>
         </div>
 
-        <span className="text-slate-700">|</span>
+        <span className="text-[#16181D]/15 dark:text-[#EEF0F4]/15">|</span>
 
-        {/* Shortcuts quick triggers */}
-        <div className="flex items-center gap-2 text-slate-500">
+        <div className="flex items-center gap-1.5">
           <button
+            type="button"
             onClick={onOpenCommandPalette}
-            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
-            title="Open Universal Command Palette"
+            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-white dark:bg-[#121928] border border-[#16181D]/10 dark:border-[#EEF0F4]/10 text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] transition-colors duration-150 cursor-pointer"
+            title="Open command palette (⌘K)"
           >
-            <Command className="w-2.5 h-2.5" />
+            <Command className="w-3 h-3 stroke-[1.5]" />
             <span>K</span>
           </button>
 
           <button
+            type="button"
             onClick={onOpenShortcuts}
-            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition cursor-pointer"
-            title="Open Keyboard Shortcuts Cheatsheet"
+            className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-white dark:bg-[#121928] border border-[#16181D]/10 dark:border-[#EEF0F4]/10 text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] transition-colors duration-150 cursor-pointer"
+            title="Keyboard shortcuts (?)"
           >
-            <HelpCircle className="w-2.5 h-2.5" />
+            <HelpCircle className="w-3 h-3 stroke-[1.5]" />
             <span>?</span>
           </button>
         </div>

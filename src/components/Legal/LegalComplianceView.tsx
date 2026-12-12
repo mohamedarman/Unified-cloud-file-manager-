@@ -51,228 +51,224 @@ export const LegalComplianceView: React.FC = () => {
   };
 
   const handleExportPolicy = () => {
-    const text = `UNIFIED CLOUD FILE MANAGER - PRIVACY POLICY & TERMS OF SERVICE\nLast Updated: October 8, 2026\n\nProject Repository: https://github.com/mohamedarman/Unified-cloud-file-manager\nArchitecture: Client-side direct-to-provider OAuth with Firebase Auth & per-user Firestore metadata sync.`;
+    const text = `DRIVEHUB (UNIFIED GOOGLE DRIVE MANAGER) - PRIVACY POLICY & TERMS OF SERVICE\nArchitecture: Client-side direct-to-Google Drive OAuth 2.0 PKCE with Firebase Auth, per-user Firestore metadata sync, and sole administrator security governance (mohamedarman536@gmail.com).\nProject Repository: https://github.com/mohamedarman/Unified-cloud-file-manager`;
     const blob = new Blob([text], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'unified-cloud-privacy-and-terms.txt';
+    a.download = 'drivehub-privacy-and-terms.txt';
     a.click();
     URL.revokeObjectURL(url);
     toast.success('Legal document exported successfully.');
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 bg-slate-50/50 dark:bg-slate-950 transition-colors">
-      {/* Header */}
-      <div className="pb-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <Scale className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-            <span>Legal, Privacy & Compliance Hub</span>
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Verified compliance disclosures, privacy agreements, terms of service, and provider API policies
-          </p>
-        </div>
+    <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[#F5F6FA] dark:bg-[#0B101B] transition-colors duration-150">
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="pb-6 border-b border-[#DCE0EC] dark:border-[#222C42] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="font-display text-[28px] leading-[1.15] font-semibold tracking-[-0.02em] text-[#16181D] dark:text-[#EEF0F4]">
+              Legal, privacy & compliance
+            </h1>
+            <p className="text-[14px] text-[#5A606D] dark:text-[#9DA7BB] mt-1">
+              Privacy policy, terms of service, and Google API user data disclosures
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handlePrint}
-            aria-label="Print legal documentation"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition cursor-pointer shadow-2xs"
-          >
-            <Printer className="w-3.5 h-3.5 text-slate-500" />
-            <span>Print</span>
-          </button>
-          <button
-            onClick={handleExportPolicy}
-            aria-label="Export legal disclosures text"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer shadow-2xs"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export Document</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handlePrint}
+              aria-label="Print legal documentation"
+              className="h-9 flex items-center gap-2 px-3.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] text-[13px] font-medium transition-colors duration-150 cursor-pointer"
+            >
+              <Printer className="w-4 h-4 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
+              <span>Print</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPolicy}
+              aria-label="Export legal disclosures text"
+              className="h-9 flex items-center gap-2 px-4 rounded-lg bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-white dark:text-[#0B101B] text-[13px] font-medium transition-colors duration-150 cursor-pointer"
+            >
+              <Download className="w-4 h-4 stroke-[1.75]" />
+              <span>Export text</span>
+            </button>
+          </div>
         </div>
-      </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800 gap-2">
+      <div className="flex border-b border-[#DCE0EC] dark:border-[#222C42] gap-3">
         <button
           onClick={() => switchTab('privacy')}
-          className={`pb-2.5 px-3 text-xs font-semibold flex items-center gap-1.5 border-b-2 transition cursor-pointer ${
+          className={`pb-2.5 px-3 text-[13px] font-medium flex items-center gap-2 border-b-2 transition-colors cursor-pointer ${
             activeTab === 'privacy'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+              ? 'border-[#1E4DD8] text-[#16181D] dark:text-[#EEF0F4] dark:border-[#5B8DEF]'
+              : 'border-transparent text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
           }`}
         >
-          <ShieldCheck className="w-4 h-4" />
-          <span>Privacy Policy</span>
+          <ShieldCheck className="w-4 h-4 stroke-[1.5]" />
+          <span>Privacy policy</span>
         </button>
 
         <button
           onClick={() => switchTab('terms')}
-          className={`pb-2.5 px-3 text-xs font-semibold flex items-center gap-1.5 border-b-2 transition cursor-pointer ${
+          className={`pb-2.5 px-3 text-[13px] font-medium flex items-center gap-2 border-b-2 transition-colors cursor-pointer ${
             activeTab === 'terms'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+              ? 'border-[#1E4DD8] text-[#16181D] dark:text-[#EEF0F4] dark:border-[#5B8DEF]'
+              : 'border-transparent text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
           }`}
         >
-          <FileText className="w-4 h-4" />
-          <span>Terms of Service</span>
+          <FileText className="w-4 h-4 stroke-[1.5]" />
+          <span>Terms of service</span>
         </button>
 
         <button
           onClick={() => switchTab('providers')}
-          className={`pb-2.5 px-3 text-xs font-semibold flex items-center gap-1.5 border-b-2 transition cursor-pointer ${
+          className={`pb-2.5 px-3 text-[13px] font-medium flex items-center gap-2 border-b-2 transition-colors cursor-pointer ${
             activeTab === 'providers'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400 dark:border-blue-400'
-              : 'border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
+              ? 'border-[#1E4DD8] text-[#16181D] dark:text-[#EEF0F4] dark:border-[#5B8DEF]'
+              : 'border-transparent text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
           }`}
         >
-          <Globe className="w-4 h-4" />
-          <span>Cloud Provider Disclosures</span>
+          <Globe className="w-4 h-4 stroke-[1.5]" />
+          <span>Google Drive & security</span>
         </button>
       </div>
 
       {/* Content Container */}
       <div className="max-w-4xl space-y-6">
         {/* Core Storage Invariant Banner */}
-        <div className="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 text-blue-950 dark:text-blue-200 space-y-1.5">
-          <div className="flex items-center gap-2 font-bold text-sm">
-            <AlertCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-            <span>Multi-Cloud Architecture Principle (Non-Storage Entity)</span>
+        <div className="p-4 rounded-xl bg-[#EFF4FF] dark:bg-[#121928] border border-[#BFDBFE] dark:border-[#222C42] space-y-1.5">
+          <div className="flex items-center gap-2 font-medium text-sm text-[#16181D] dark:text-[#EEF0F4]">
+            <AlertCircle className="w-4 h-4 stroke-[1.75] text-[#1E4DD8] dark:text-[#5B8DEF] shrink-0" />
+            <span>Multi-Gmail architecture & per-account quotas</span>
           </div>
-          <p className="text-xs leading-relaxed text-blue-900 dark:text-blue-300">
-            <strong>Unified Cloud File Manager</strong> functions strictly as a client-side interface orchestrator for managing authorized files across third-party cloud storage accounts (Google Drive, Microsoft OneDrive, Dropbox, and Box). It does not provide, pool, resell, expand, or bypass storage quotas. Storage remains owned, metered, and enforced exclusively by each respective cloud provider.
+          <p className="text-[13px] leading-relaxed text-[#5A606D] dark:text-[#9DA7BB]">
+            <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">DriveHub</strong> operates strictly as a client-side workspace for managing files across multiple connected <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">Google Drive</strong> accounts. It does not pool, resell, or expand storage capacity—each Gmail Drive quota remains metered independently by Google.
           </p>
         </div>
 
         {/* TAB 1: PRIVACY POLICY */}
         {activeTab === 'privacy' && (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-6 text-slate-700 dark:text-slate-300 text-xs leading-relaxed transition-colors">
+          <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] p-6 space-y-6 text-[#5A606D] dark:text-[#9DA7BB] text-[13px] leading-relaxed">
             <div>
-              <span className="text-[10px] font-bold tracking-wider uppercase text-blue-600 dark:text-blue-400 block mb-1">
-                Transparency & Data Protection
+              <span className="text-[12px] font-medium text-[#1E4DD8] dark:text-[#5B8DEF] block mb-1">
+                Data minimization & transparency
               </span>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              <h3 className="font-display text-lg font-semibold text-[#16181D] dark:text-[#EEF0F4]">
                 Privacy Policy
               </h3>
-              <p className="text-slate-500 text-[11px] mt-0.5">
-                Effective Date: October 8, 2026 • Version 1.2
+              <p className="text-[#8E95A2] dark:text-[#7D879C] text-[12px] mt-0.5 font-mono tabular-nums">
+                Effective October 8, 2026 (v1.2)
               </p>
             </div>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                1. Overview & Data Minimization
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                1. Overview & data minimization
               </h4>
               <p>
-                Unified Cloud File Manager is designed with strict client-side data minimization. Workspace sign-in uses Firebase Authentication and optional per-user Firestore metadata sync, while cloud file contents and OAuth access tokens communicate directly between your device and your chosen storage providers.
+                DriveHub is designed with strict client-side data minimization. Workspace sign-in uses Firebase Authentication and optional per-user Firestore account metadata sync, while Google Drive file contents and OAuth access tokens communicate directly between your device and Google APIs.
               </p>
             </section>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                2. Data We Process & Store
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                2. Data we process & store
               </h4>
               <p>
-                When you use Unified Cloud File Manager, the following data is processed and stored strictly within your local browser storage:
+                When you use DriveHub, the following data is processed and stored strictly within your local browser session:
               </p>
-              <ul className="list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-400">
+              <ul className="list-disc pl-5 space-y-1 text-[#5A606D] dark:text-[#9DA7BB]">
                 <li>
-                  <strong>OAuth Credentials:</strong> Scoped OAuth access and refresh tokens acquired when you authorize cloud accounts. These are stored locally and are used exclusively to make direct API calls to each cloud provider.
+                  <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">OAuth credentials:</strong> Scoped OAuth access tokens acquired when linking each Gmail Drive account, used solely for direct Google Drive API requests.
                 </li>
                 <li>
-                  <strong>Directory Metadata Cache:</strong> File names, IDs, sizes, MIME types, timestamps, and thumbnail URLs are temporarily cached in browser storage to enable instantaneous search and offline queuing.
+                  <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">Directory metadata cache:</strong> File names, IDs, sizes, MIME types, and timestamps temporarily cached for fast cross-account search.
                 </li>
                 <li>
-                  <strong>User Preferences:</strong> Theme settings (light, dark, system), view modes (grid or list), and sorting preferences.
+                  <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">User preferences:</strong> Theme appearance (light, dark, system), layout mode, and sort selection.
                 </li>
               </ul>
-              <p className="text-slate-600 dark:text-slate-400">
-                We do <strong>not</strong> collect advertising identifiers, tracking pixels, or keystrokes.
+              <p>
+                We do not collect advertising identifiers, tracking pixels, or keystroke analytics.
               </p>
             </section>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                3. Multi-Account Isolation Invariants
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                3. Multi-account isolation
               </h4>
               <p>
-                Our architecture enforces cryptographic and organizational boundaries across all connected accounts:
+                Strict boundaries keep linked Gmail accounts cleanly separated:
               </p>
-              <ul className="list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-400">
+              <ul className="list-disc pl-5 space-y-1 text-[#5A606D] dark:text-[#9DA7BB]">
                 <li>
-                  <strong>Deterministic Account Partitioning:</strong> Provider file IDs are paired with a strictly validated local account identity. Files from Account A are never addressable or queryable with tokens from Account B.
+                  <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">Account-scoped partitioning:</strong> Every file identifier is bound to its originating local Gmail account ID so tokens are never mixed across accounts.
                 </li>
                 <li>
-                  <strong>No Cross-Account Token Sharing:</strong> Cloud API requests always transmit the token corresponding exactly to the file's originating account.
-                </li>
-                <li>
-                  <strong>Immediate Deletion on Disconnect:</strong> When you disconnect an account, all associated cached metadata, file records, and OAuth tokens are immediately and irreversibly purged from local storage.
+                  <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">Immediate removal on disconnect:</strong> Disconnecting a Gmail account purges its cached metadata, tokens, and session state from local storage.
                 </li>
               </ul>
             </section>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                4. Google API Services User Data Policy Compliance
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                4. Google API Services User Data Policy compliance
               </h4>
               <p>
-                Unified Cloud File Manager's use and transfer of information received from Google APIs to any other app will adhere to the{' '}
+                DriveHub’s use and transfer of information received from Google APIs adheres to the{' '}
                 <a
                   href="https://developers.google.com/terms/api-services-user-data-policy"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-600 dark:text-blue-400 underline font-medium inline-flex items-center gap-0.5"
+                  className="text-[#1E4DD8] dark:text-[#5B8DEF] underline font-medium inline-flex items-center gap-1"
                 >
                   <span>Google API Services User Data Policy</span>
-                  <ExternalLink className="w-3 h-3" />
+                  <ExternalLink className="w-3 h-3 stroke-[1.5]" />
                 </a>
                 , including the Limited Use requirements.
               </p>
-              <ul className="list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-400">
-                <li>We do not transfer your Google Drive data to any third parties.</li>
+              <ul className="list-disc pl-5 space-y-1 text-[#5A606D] dark:text-[#9DA7BB]">
+                <li>We do not transfer your Google Drive data to third parties.</li>
                 <li>We do not use your Google Drive data for advertising or marketing.</li>
-                <li>We do not use your Google Drive data to train machine learning or artificial intelligence models.</li>
+                <li>We do not use your Google Drive data to train machine learning models.</li>
               </ul>
             </section>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                5. Your Rights (GDPR, CCPA, and Global Privacy)
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                5. Your privacy rights (GDPR, CCPA)
               </h4>
-              <p>
-                Depending on your jurisdiction, you have full control over your personal data:
-              </p>
-              <ul className="list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-400">
+              <ul className="list-disc pl-5 space-y-1 text-[#5A606D] dark:text-[#9DA7BB]">
                 <li>
-                  <strong>Right to Access:</strong> You can view all cached metadata directly in the Accounts Center and File Browser.
+                  <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">Access:</strong> Inspect all cached account metadata in Connected Gmail Drives and Files.
                 </li>
                 <li>
-                  <strong>Right to Erasure:</strong> You can delete all locally cached data at any time via Settings &gt; "Factory Reset All Local Data".
+                  <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">Erasure:</strong> Purge all local data anytime via Settings &rarr; Reset all local data.
                 </li>
                 <li>
-                  <strong>Right to Revoke:</strong> You can revoke application access directly from your cloud provider's account security dashboard (e.g. Google Account Permissions, Microsoft Apps).
+                  <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">Revocation:</strong> Revoke app access anytime from your Google Account Security permissions page.
                 </li>
               </ul>
             </section>
 
-            <section className="space-y-2 border-t border-slate-100 dark:border-slate-800 pt-4">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                6. Project Maintainer & Issue Reporting
+            <section className="space-y-2 border-t border-[#ECEEF4] dark:border-[#222C42] pt-4">
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                6. Maintainer & security contact
               </h4>
               <p>
-                For questions regarding this Privacy Policy or security disclosures, open an issue or security report via the project repository:
+                For privacy inquiries or responsible disclosure reports, open an issue in the repository:
               </p>
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+              <div className="p-3 rounded-lg bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] font-mono text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
                 Repository:{' '}
                 <a
                   href="https://github.com/mohamedarman/Unified-cloud-file-manager"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-blue-600 dark:text-blue-400 underline"
+                  className="text-[#1E4DD8] dark:text-[#5B8DEF] underline"
                 >
                   https://github.com/mohamedarman/Unified-cloud-file-manager
                 </a>
@@ -283,136 +279,136 @@ export const LegalComplianceView: React.FC = () => {
 
         {/* TAB 2: TERMS OF SERVICE */}
         {activeTab === 'terms' && (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-6 text-slate-700 dark:text-slate-300 text-xs leading-relaxed transition-colors">
+          <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] p-6 space-y-6 text-[#5A606D] dark:text-[#9DA7BB] text-[13px] leading-relaxed">
             <div>
-              <span className="text-[10px] font-bold tracking-wider uppercase text-blue-600 dark:text-blue-400 block mb-1">
-                Legal Agreement
+              <span className="text-[12px] font-medium text-[#1E4DD8] dark:text-[#5B8DEF] block mb-1">
+                Software terms
               </span>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              <h3 className="font-display text-lg font-semibold text-[#16181D] dark:text-[#EEF0F4]">
                 Terms of Service
               </h3>
-              <p className="text-slate-500 text-[11px] mt-0.5">
-                Effective Date: October 8, 2026 • Version 1.2
+              <p className="text-[#8E95A2] dark:text-[#7D879C] text-[12px] mt-0.5 font-mono tabular-nums">
+                Effective October 8, 2026 (v1.2)
               </p>
             </div>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                1. Acceptance of Terms
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                1. Acceptance of terms
               </h4>
               <p>
-                By accessing or using Unified Cloud File Manager ("the Service"), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not access or use the Service.
+                By accessing or using DriveHub, you agree to these Terms of Service and applicable Google Drive terms for each account you authorize.
               </p>
             </section>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                2. Ownership of Cloud Credentials & Authorized Use
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                2. Account ownership & authorized access
               </h4>
               <p>
-                You represent and warrant that you are the lawful owner of, or possess all necessary permissions and authorizations to connect and manage, any cloud storage accounts you authenticate within the Service. You remain bound by each respective cloud provider's Terms of Service and Acceptable Use policies.
+                You warrant that you own or hold lawful authorization for every Google account linked to DriveHub, and remain subject to Google’s Acceptable Use policies.
               </p>
             </section>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                3. Non-Storage Provision Representation
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                3. Client interface & storage boundaries
               </h4>
               <p>
-                Unified Cloud File Manager does not provide, resell, lease, combine, or expand file storage capacity. The Service is an orchestration and interface client. You acknowledge that all storage quotas, bandwidth limitations, and file retention terms are governed entirely by your third-party cloud providers.
+                DriveHub is a client-side orchestrator and does not provide, resell, lease, or expand storage space. Quotas, bandwidth limits, and retention remain governed by Google.
               </p>
             </section>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                4. Prohibited Uses
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                4. Prohibited uses
               </h4>
-              <p>You agree not to use the Service to:</p>
-              <ul className="list-disc pl-5 space-y-1 text-slate-600 dark:text-slate-400">
-                <li>Transmit, store, or share malware, spyware, or illegal content.</li>
-                <li>Attempt to bypass or circumvent provider rate limits, quotas, or API authentication controls.</li>
-                <li>Reverse-engineer or exploit the application interface to access unauthorized user accounts.</li>
+              <ul className="list-disc pl-5 space-y-1 text-[#5A606D] dark:text-[#9DA7BB]">
+                <li>Transmitting or storing malicious code or unlawful material.</li>
+                <li>Bypassing Google Drive rate limits, quotas, or OAuth controls.</li>
+                <li>Accessing accounts or metadata without authorization.</li>
               </ul>
             </section>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                5. Disclaimer of Warranties & Limitation of Liability
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                5. Disclaimer & limitation of liability
               </h4>
-              <p>
-                THE SERVICE IS PROVIDED ON AN "AS IS" AND "AS AVAILABLE" BASIS WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED. TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE DEVELOPERS SHALL NOT BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES, INCLUDING LOSS OF DATA OR INTERRUPTED NETWORK OPERATIONS.
+              <p className="text-[12px]">
+                The application is provided on an "as is" and "as available" basis without warranties of any kind. Developers are not liable for indirect or incidental damages, loss of data, or third-party provider outages.
               </p>
             </section>
 
             <section className="space-y-2">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
-                6. Termination & Account Removal
+              <h4 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                6. Termination
               </h4>
               <p>
-                You may cease using the Service at any time by disconnecting your cloud accounts or wiping local application data through the Settings menu.
+                You may discontinue use at any time by disconnecting linked Gmail accounts and resetting local data under Settings.
               </p>
             </section>
           </div>
         )}
 
-        {/* TAB 3: PROVIDER DISCLOSURES */}
+        {/* TAB 3: GOOGLE DRIVE & SECURITY POLICY */}
         {activeTab === 'providers' && (
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-6 text-slate-700 dark:text-slate-300 text-xs leading-relaxed transition-colors">
+          <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] p-6 space-y-6 text-[#5A606D] dark:text-[#9DA7BB] text-[13px] leading-relaxed">
             <div>
-              <span className="text-[10px] font-bold tracking-wider uppercase text-blue-600 dark:text-blue-400 block mb-1">
-                Third-Party Platform Disclosures
+              <span className="text-[12px] font-medium text-[#1E4DD8] dark:text-[#5B8DEF] block mb-1">
+                Google APIs & governance
               </span>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Cloud Provider Integrations
+              <h3 className="font-display text-lg font-semibold text-[#16181D] dark:text-[#EEF0F4]">
+                Google Drive integration & access control
               </h3>
-              <p className="text-slate-500 text-[11px] mt-0.5">
-                Statements and integration boundaries for supported cloud ecosystems
+              <p className="text-[#8E95A2] dark:text-[#7D879C] text-[12px] mt-0.5">
+                Integration boundaries, Firestore rules, and administrator governance
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850 space-y-2">
-                <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                  <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                  <span>Google Drive API Integration</span>
+              <div className="p-4 rounded-xl border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] space-y-2">
+                <div className="flex items-center gap-2 font-medium text-[#16181D] dark:text-[#EEF0F4]">
+                  <span className="w-2 h-2 rounded-full bg-[#1E4DD8]" />
+                  <span>Google Drive API v3 (OAuth 2.0)</span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  Operates using scoped OAuth 2.0 (e.g. <code>drive.file</code>, <code>drive.readonly</code>). Respects user privacy and Google Limited Use restrictions.
+                <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                  Uses scoped per-Gmail OAuth tokens strictly adhering to the Google API Services User Data Policy & Limited Use terms.
                 </p>
               </div>
 
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850 space-y-2">
-                <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                  <span className="w-2.5 h-2.5 rounded-full bg-sky-500" />
-                  <span>Microsoft OneDrive (Graph API)</span>
+              <div className="p-4 rounded-xl border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] space-y-2">
+                <div className="flex items-center gap-2 font-medium text-[#16181D] dark:text-[#EEF0F4]">
+                  <span className="w-2 h-2 rounded-full bg-[#0E7C7B]" />
+                  <span>Firebase Auth & Firestore rules</span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  Connects through Microsoft Identity Platform. All tokens are partitioned per tenant and account ID.
+                <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                  Workspace records live under <code>users/&#123;uid&#125;</code> and are enforced by Firestore rules so users read and write only their own accounts.
                 </p>
               </div>
 
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850 space-y-2">
-                <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                  <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-                  <span>Dropbox API</span>
+              <div className="p-4 rounded-xl border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] space-y-2">
+                <div className="flex items-center gap-2 font-medium text-[#16181D] dark:text-[#EEF0F4]">
+                  <span className="w-2 h-2 rounded-full bg-[#B7791F]" />
+                  <span>Credential isolation</span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  Standard OAuth 2.0 client flow with short-lived tokens and refresh tokens.
+                <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                  Android builds secure OAuth tokens in Android Keystore (AES-256-GCM) with account-scoped file keys and PII-redacted diagnostics.
                 </p>
               </div>
 
-              <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850 space-y-2">
-                <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white">
-                  <span className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-                  <span>Box Platform API</span>
+              <div className="p-4 rounded-xl border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] space-y-2">
+                <div className="flex items-center gap-2 font-medium text-[#16181D] dark:text-[#EEF0F4]">
+                  <span className="w-2 h-2 rounded-full bg-[#5B8DEF]" />
+                  <span>Verified sole administrator</span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                  User-authorized access scoped strictly to approved enterprise and personal folders.
+                <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                  Admin console visibility and security logs are enforced via both UI checks and Firestore rules for verified email <code>mohamedarman536@gmail.com</code>.
                 </p>
               </div>
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );

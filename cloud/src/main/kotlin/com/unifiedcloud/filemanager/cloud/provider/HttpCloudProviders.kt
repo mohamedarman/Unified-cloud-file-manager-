@@ -2,6 +2,7 @@ package com.unifiedcloud.filemanager.cloud.provider
 
 import com.unifiedcloud.filemanager.cloud.google.quota.QuotaGovernor
 import com.unifiedcloud.filemanager.domain.error.AppError
+import com.unifiedcloud.filemanager.domain.error.AppErrorCarrier
 import com.unifiedcloud.filemanager.domain.model.AccountRef
 import com.unifiedcloud.filemanager.domain.model.ByteRange
 import com.unifiedcloud.filemanager.domain.model.CloudFile
@@ -24,6 +25,8 @@ import com.unifiedcloud.filemanager.domain.model.TransferDestination
 import com.unifiedcloud.filemanager.domain.provider.CloudProvider
 import com.unifiedcloud.filemanager.domain.provider.ConflictStrategy
 import com.unifiedcloud.filemanager.domain.provider.FileChange
+import com.unifiedcloud.filemanager.domain.util.flatMapCatching
+import com.unifiedcloud.filemanager.domain.util.mapCatching
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.json.buildJsonObject
@@ -31,13 +34,14 @@ import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.InputStream
 
 /**
  * Carries a domain [AppError] inside a standard Kotlin [Result.failure].
  */
-class AppErrorException(val appError: AppError) : Exception(appError.toString())
+class AppErrorException(override val appError: AppError) :
+    Exception(appError.toString()),
+    AppErrorCarrier
 
 /**
  * Supplies a valid Bearer access token for a given [LocalAccountId].
@@ -47,9 +51,8 @@ fun interface AccountAccessTokenProvider {
 }
 
 /**
- * Multi-cloud HTTP implementation of [CloudProvider] backed by [OkHttpClient] and
- * bounded by [QuotaGovernor]. Supports Google Drive v3, Microsoft Graph OneDrive v1.0,
- * Dropbox API v2, and Box API v2.0.
+ * Google Drive v3 HTTP implementation of [CloudProvider] backed by [OkHttpClient]
+ * and bounded per-account by [QuotaGovernor].
  */
 class HttpCloudProvider(
     val providerId: ProviderId = ProviderId.GOOGLE_DRIVE,
@@ -59,22 +62,16 @@ class HttpCloudProvider(
     baseUrlOverride: String? = null,
     private val accountsSupplier: suspend () -> List<AccountRef> = { emptyList() },
     private val parentLookup: (ProviderFileId) -> ProviderFileId? = { null },
+    tokenRefresher: (suspend (LocalAccountId) -> Result<String>)? = null,
 ) : CloudProvider {
     private val apiBaseUrl: String =
-        baseUrlOverride?.trimEnd('/') ?: when (providerId) {
-            ProviderId.GOOGLE_DRIVE -> "https://www.googleapis.com/drive/v3"
-            ProviderId.ONE_DRIVE -> "https://graph.microsoft.com/v1.0/me/drive"
-            ProviderId.DROPBOX -> "https://api.dropboxapi.com/2"
-            ProviderId.BOX -> "https://api.box.com/2.0"
-            else -> "https://www.googleapis.com/drive/v3"
-        }
+        baseUrlOverride?.trimEnd('/') ?: DRIVE_API_BASE_URL
 
     private val endpoints =
         ProviderEndpoints(
             providerId = providerId,
             apiBaseUrl = apiBaseUrl,
-            contentBaseUrl = baseUrlOverride?.trimEnd('/') ?: "https://content.dropboxapi.com/2",
-            uploadBaseUrl = baseUrlOverride?.trimEnd('/') ?: "https://upload.box.com/api/2.0",
+            uploadBaseUrl = baseUrlOverride?.trimEnd('/') ?: DRIVE_UPLOAD_BASE_URL,
         )
 
     private val executor =
@@ -84,6 +81,7 @@ class HttpCloudProvider(
             httpClient = httpClient,
             tokenProvider = tokenProvider,
             quotaGovernor = quotaGovernor,
+            tokenRefresher = tokenRefresher,
         )
 
     override suspend fun listAccounts(): Result<List<AccountRef>> = runCatching { accountsSupplier() }
@@ -99,12 +97,12 @@ class HttpCloudProvider(
 
     override suspend fun getQuotaInfo(accountId: LocalAccountId): Result<QuotaUsage> =
         executor.executeJsonObject(accountId = accountId, fileId = null) { token ->
-            MultiCloudRequestBuilder.quota(providerId, apiBaseUrl, token)
+            MultiCloudRequestBuilder.quota(apiBaseUrl, token)
         }.map { root -> MultiCloudResponseParser.parseQuota(providerId, root) }
 
     override suspend fun listFiles(query: FileQuery): Result<Page<CloudFile>> =
         executor.executeJsonObject(accountId = query.accountId, fileId = query.parentFolderId) { token ->
-            MultiCloudRequestBuilder.listFiles(providerId, apiBaseUrl, token, query)
+            MultiCloudRequestBuilder.listFiles(apiBaseUrl, token, query)
         }.map { root -> MultiCloudResponseParser.parseFilePage(providerId, query.accountId, root) }
 
     override suspend fun getFileMetadata(
@@ -112,12 +110,12 @@ class HttpCloudProvider(
         fileId: ProviderFileId,
     ): Result<CloudFile> =
         executor.executeJsonObject(accountId = accountId, fileId = fileId) { token ->
-            MultiCloudRequestBuilder.fileMetadata(providerId, apiBaseUrl, token, fileId)
+            MultiCloudRequestBuilder.fileMetadata(apiBaseUrl, token, fileId)
         }.map { obj -> MultiCloudResponseParser.parseCloudFile(providerId, accountId, obj) }
 
     override suspend fun search(query: SearchQuery): Result<SearchResultPage> =
         executor.executeJsonObject(accountId = query.accountId, fileId = null) { token ->
-            MultiCloudRequestBuilder.search(providerId, apiBaseUrl, token, query)
+            MultiCloudRequestBuilder.search(apiBaseUrl, token, query)
         }.map { root ->
             val page = MultiCloudResponseParser.parseFilePage(providerId, query.accountId, root)
             val hits =
@@ -139,69 +137,65 @@ class HttpCloudProvider(
         accountId: LocalAccountId,
         limit: Int,
     ): Result<List<CloudFile>> =
-        listFiles(
-            FileQuery(
-                accountId = accountId,
-                parentFolderId = null,
-                pageSize = limit.coerceIn(FileQuery.MIN_PAGE_SIZE, FileQuery.MAX_PAGE_SIZE),
-            ),
-        ).map { it.items }
+        executor.executeJsonObject(accountId = accountId, fileId = null) { token ->
+            MultiCloudRequestBuilder.recentFiles(apiBaseUrl, token, limit)
+        }.map { root -> MultiCloudResponseParser.parseFilePage(providerId, accountId, root).items }
 
     override suspend fun getStarredFiles(
         accountId: LocalAccountId,
         pageToken: String?,
         pageSize: Int,
     ): Result<Page<CloudFile>> =
-        if (providerId != ProviderId.GOOGLE_DRIVE) {
-            executor.unsupported("Starred listing is only supported on Google Drive")
-        } else {
-            executor.listFilteredDriveFiles(
-                accountId = accountId,
-                filterQuery = "starred = true and trashed = false",
-                pageToken = pageToken,
-                pageSize = pageSize,
-            )
-        }
+        listFilteredDriveFiles(
+            accountId = accountId,
+            filterQuery = "starred = true and trashed = false",
+            pageToken = pageToken,
+            pageSize = pageSize,
+        )
 
     override suspend fun getSharedWithMe(
         accountId: LocalAccountId,
         pageToken: String?,
         pageSize: Int,
     ): Result<Page<CloudFile>> =
-        if (providerId == ProviderId.ONE_DRIVE) {
-            executor.executeJsonObject(accountId = accountId, fileId = null) { token ->
-                Request.Builder()
-                    .url("$apiBaseUrl/sharedWithMe")
-                    .header("Authorization", "Bearer $token")
-                    .get()
-                    .build()
-            }.map { root -> MultiCloudResponseParser.parseFilePage(providerId, accountId, root) }
-        } else if (providerId != ProviderId.GOOGLE_DRIVE) {
-            executor.unsupported("Shared-with-me listing is not available on ${providerId.value}")
-        } else {
-            executor.listFilteredDriveFiles(
-                accountId = accountId,
-                filterQuery = "sharedWithMe = true and trashed = false",
-                pageToken = pageToken,
-                pageSize = pageSize,
-            )
-        }
+        listFilteredDriveFiles(
+            accountId = accountId,
+            filterQuery = "sharedWithMe = true and trashed = false",
+            pageToken = pageToken,
+            pageSize = pageSize,
+        )
 
     override suspend fun getSharedByMe(
         accountId: LocalAccountId,
         pageToken: String?,
         pageSize: Int,
     ): Result<Page<CloudFile>> =
-        if (providerId != ProviderId.GOOGLE_DRIVE) {
-            executor.unsupported("Shared-by-me listing is not available on ${providerId.value}")
-        } else {
-            executor.listFilteredDriveFiles(
-                accountId = accountId,
-                filterQuery = "'me' in owners and shared = true and trashed = false",
-                pageToken = pageToken,
-                pageSize = pageSize,
-            )
-        }
+        listFilteredDriveFiles(
+            accountId = accountId,
+            filterQuery = "'me' in owners and shared = true and trashed = false",
+            pageToken = pageToken,
+            pageSize = pageSize,
+        )
+
+    private suspend fun listFilteredDriveFiles(
+        accountId: LocalAccountId,
+        filterQuery: String,
+        pageToken: String?,
+        pageSize: Int,
+    ): Result<Page<CloudFile>> =
+        executor.executeJsonObject(accountId = accountId, fileId = null) { token ->
+            val bounded = pageSize.coerceIn(FileQuery.MIN_PAGE_SIZE, FileQuery.MAX_PAGE_SIZE)
+            val urlBuilder =
+                "$apiBaseUrl/files".toHttpUrl().newBuilder()
+                    .addQueryParameter("q", filterQuery)
+                    .addQueryParameter("pageSize", bounded.toString())
+                    .addQueryParameter(
+                        "fields",
+                        "nextPageToken,files(${MultiCloudRequestBuilder.SINGLE_FILE_FIELDS})",
+                    )
+            pageToken?.let { urlBuilder.addQueryParameter("pageToken", it) }
+            MultiCloudProviderRequests.getRequest(urlBuilder.build().toString(), token)
+        }.map { root -> MultiCloudResponseParser.parseFilePage(providerId, accountId, root) }
 
     override suspend fun createFolder(
         accountId: LocalAccountId,
@@ -209,7 +203,7 @@ class HttpCloudProvider(
         name: String,
     ): Result<CloudFile> =
         executor.executeJsonObject(accountId = accountId, fileId = parentFolderId) { token ->
-            MultiCloudRequestBuilder.createFolder(providerId, apiBaseUrl, token, parentFolderId, name)
+            MultiCloudRequestBuilder.createFolder(apiBaseUrl, token, parentFolderId, name)
         }.map { obj -> MultiCloudResponseParser.parseCloudFile(providerId, accountId, obj) }
 
     override suspend fun rename(
@@ -218,7 +212,7 @@ class HttpCloudProvider(
         newName: String,
     ): Result<CloudFile> =
         executor.executeJsonObject(accountId = accountId, fileId = fileId) { token ->
-            MultiCloudRequestBuilder.rename(providerId, apiBaseUrl, token, fileId, newName)
+            MultiCloudRequestBuilder.rename(apiBaseUrl, token, fileId, newName)
         }.map { obj -> MultiCloudResponseParser.parseCloudFile(providerId, accountId, obj) }
 
     override suspend fun move(
@@ -237,8 +231,21 @@ class HttpCloudProvider(
                 ),
             )
         }
+        val knownParent = parentLookup(fileId)?.value
+        val previousParents =
+            if (knownParent != null) {
+                listOf(knownParent)
+            } else {
+                listOfNotNull(getFileMetadata(accountId, fileId).getOrNull()?.parentFolderId?.value)
+            }
         return executor.executeJsonObject(accountId = accountId, fileId = fileId) { token ->
-            MultiCloudRequestBuilder.move(providerId, apiBaseUrl, token, fileId, newParentFolderId)
+            MultiCloudRequestBuilder.move(
+                apiBaseUrl = apiBaseUrl,
+                token = token,
+                fileId = fileId,
+                newParentFolderId = newParentFolderId,
+                previousParentIds = previousParents,
+            )
         }.map { obj -> MultiCloudResponseParser.parseCloudFile(providerId, accountId, obj) }
     }
 
@@ -252,82 +259,44 @@ class HttpCloudProvider(
     override suspend fun trash(
         accountId: LocalAccountId,
         fileId: ProviderFileId,
-    ): Result<Unit> =
-        when (providerId) {
-            ProviderId.DROPBOX -> executor.unsupported("Dropbox API v2 does not support soft trash")
-            ProviderId.ONE_DRIVE -> deletePermanently(accountId, fileId)
-            ProviderId.BOX ->
-                executor.executeUnit(accountId = accountId, fileId = fileId) { token ->
-                    Request.Builder()
-                        .url("$apiBaseUrl/files/${fileId.value}")
-                        .header("Authorization", "Bearer $token")
-                        .delete()
-                        .build()
-                }
-            else ->
-                executor.patchDriveFile(accountId, fileId, buildJsonObject { put("trashed", true) }).map { }
-        }
+    ): Result<Unit> = executor.patchDriveFile(accountId, fileId, buildJsonObject { put("trashed", true) }).map { }
 
     override suspend fun restore(
         accountId: LocalAccountId,
         fileId: ProviderFileId,
-    ): Result<Unit> =
-        when (providerId) {
-            ProviderId.BOX ->
-                executor.executeUnit(accountId = accountId, fileId = fileId) { token ->
-                    Request.Builder()
-                        .url("$apiBaseUrl/files/${fileId.value}")
-                        .header("Authorization", "Bearer $token")
-                        .post("{}".toRequestBody(MultiCloudRequestBuilder.JSON_MEDIA_TYPE))
-                        .build()
-                }
-            ProviderId.GOOGLE_DRIVE ->
-                executor.patchDriveFile(accountId, fileId, buildJsonObject { put("trashed", false) }).map { }
-            else -> executor.unsupported("Restore from trash is not available via ${providerId.value} API")
-        }
+    ): Result<Unit> = executor.patchDriveFile(accountId, fileId, buildJsonObject { put("trashed", false) }).map { }
 
     override suspend fun deletePermanently(
         accountId: LocalAccountId,
         fileId: ProviderFileId,
     ): Result<Unit> =
         executor.executeUnit(accountId = accountId, fileId = fileId) { token ->
-            MultiCloudRequestBuilder.deletePermanently(providerId, apiBaseUrl, token, fileId)
+            MultiCloudRequestBuilder.deletePermanently(apiBaseUrl, token, fileId)
         }
 
     override suspend fun emptyTrash(accountId: LocalAccountId): Result<Unit> =
-        if (providerId != ProviderId.GOOGLE_DRIVE) {
-            executor.unsupported("Empty trash endpoint is only available on Google Drive")
-        } else {
-            executor.executeUnit(accountId = accountId, fileId = null) { token ->
-                Request.Builder()
-                    .url("$apiBaseUrl/files/trash")
-                    .header("Authorization", "Bearer $token")
-                    .delete()
-                    .build()
-            }
+        executor.executeUnit(accountId = accountId, fileId = null) { token ->
+            Request.Builder()
+                .url("$apiBaseUrl/files/trash")
+                .header("Authorization", "Bearer $token")
+                .delete()
+                .build()
         }
 
     override suspend fun setStarred(
         accountId: LocalAccountId,
         fileId: ProviderFileId,
         starred: Boolean,
-    ): Result<Unit> =
-        if (providerId != ProviderId.GOOGLE_DRIVE) {
-            executor.unsupported("Starring metadata is not supported by ${providerId.value}")
-        } else {
-            executor.patchDriveFile(accountId, fileId, buildJsonObject { put("starred", starred) }).map { }
-        }
+    ): Result<Unit> = executor.patchDriveFile(accountId, fileId, buildJsonObject { put("starred", starred) }).map { }
 
     override suspend fun download(
         accountId: LocalAccountId,
         fileId: ProviderFileId,
         destination: TransferDestination,
     ): Result<ContentSource> =
-        executor.downloadBytes(accountId, fileId) { token ->
+        executor.downloadStream(accountId, fileId) { token ->
             MultiCloudRequestBuilder.download(
-                providerId = providerId,
                 apiBaseUrl = apiBaseUrl,
-                contentBaseUrl = endpoints.contentBaseUrl,
                 token = token,
                 fileId = fileId,
                 rangeHeader = null,
@@ -339,11 +308,9 @@ class HttpCloudProvider(
         fileId: ProviderFileId,
         range: ByteRange,
     ): Result<ContentSource> =
-        executor.downloadBytes(accountId, fileId) { token ->
+        executor.downloadStream(accountId, fileId) { token ->
             MultiCloudRequestBuilder.download(
-                providerId = providerId,
                 apiBaseUrl = apiBaseUrl,
-                contentBaseUrl = endpoints.contentBaseUrl,
                 token = token,
                 fileId = fileId,
                 rangeHeader = "bytes=${range.start}-${range.endInclusive}",
@@ -381,41 +348,50 @@ class HttpCloudProvider(
         pageSize: Int,
     ): Result<Page<Revision>> =
         executor.executeJsonObject(accountId = accountId, fileId = fileId) { token ->
-            MultiCloudRequestBuilder.revisions(providerId, apiBaseUrl, token, fileId, pageToken, pageSize)
-        }.map { root -> MultiCloudResponseParser.parseRevisions(providerId, fileId, root) }
+            MultiCloudRequestBuilder.revisions(apiBaseUrl, token, fileId, pageToken, pageSize)
+        }.map { root -> MultiCloudResponseParser.parseRevisions(fileId, root) }
 
     override suspend fun getRevisionContent(
         accountId: LocalAccountId,
         fileId: ProviderFileId,
         revisionId: String,
     ): Result<ContentSource> =
-        executor.downloadBytes(accountId, fileId) { token ->
-            MultiCloudRequestBuilder.download(
-                providerId = providerId,
-                apiBaseUrl = apiBaseUrl,
-                contentBaseUrl = endpoints.contentBaseUrl,
-                token = token,
-                fileId = fileId,
-                rangeHeader = null,
-            )
+        executor.downloadStream(accountId, fileId) { token ->
+            MultiCloudRequestBuilder.revisionContent(apiBaseUrl, token, fileId, revisionId)
         }
 
     override suspend fun restoreRevision(
         accountId: LocalAccountId,
         fileId: ProviderFileId,
         revisionId: String,
-    ): Result<CloudFile> = getFileMetadata(accountId, fileId)
+    ): Result<CloudFile> =
+        getFileMetadata(accountId, fileId).flatMapCatching { current ->
+            if (current.mimeType.startsWith(WORKSPACE_MIME_PREFIX)) {
+                executor.unsupported("Google Workspace document revisions must be restored in Drive web UI")
+            } else {
+                getRevisionContent(accountId, fileId, revisionId)
+                    .mapCatching { source -> source.use { it.openStream().readBytes() } }
+                    .flatMapCatching { bytes ->
+                        executor.executeJsonObject(accountId = accountId, fileId = fileId) { token ->
+                            MultiCloudRequestBuilder.updateContent(
+                                uploadBaseUrl = endpoints.uploadBaseUrl,
+                                token = token,
+                                fileId = fileId,
+                                mimeType = current.mimeType,
+                                bytes = bytes,
+                            )
+                        }.map { obj -> MultiCloudResponseParser.parseCloudFile(providerId, accountId, obj) }
+                    }
+            }
+        }
 
     override suspend fun export(
         accountId: LocalAccountId,
         fileId: ProviderFileId,
         targetMimeType: String,
         destination: TransferDestination,
-    ): Result<ContentSource> {
-        if (providerId != ProviderId.GOOGLE_DRIVE) {
-            return executor.unsupported("Workspace document export is only supported on Google Drive")
-        }
-        return executor.downloadBytes(accountId, fileId) { token ->
+    ): Result<ContentSource> =
+        executor.downloadStream(accountId, fileId) { token ->
             val url =
                 "$apiBaseUrl/files/${fileId.value}/export".toHttpUrl().newBuilder()
                     .addQueryParameter("mimeType", targetMimeType)
@@ -426,7 +402,6 @@ class HttpCloudProvider(
                 .get()
                 .build()
         }
-    }
 
     override fun watchForChanges(accountId: LocalAccountId): Flow<Unit> = emptyFlow()
 
@@ -434,4 +409,10 @@ class HttpCloudProvider(
         accountId: LocalAccountId,
         fileId: ProviderFileId,
     ): Flow<FileChange> = emptyFlow()
+
+    companion object {
+        private const val DRIVE_API_BASE_URL = "https://www.googleapis.com/drive/v3"
+        private const val DRIVE_UPLOAD_BASE_URL = "https://www.googleapis.com/upload/drive/v3"
+        private const val WORKSPACE_MIME_PREFIX = "application/vnd.google-apps."
+    }
 }

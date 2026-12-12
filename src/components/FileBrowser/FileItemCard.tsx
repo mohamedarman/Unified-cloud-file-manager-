@@ -1,5 +1,5 @@
 import React from 'react';
-import { Star, Download, Eye, Trash2 } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { CloudFile, cacheKey } from '../../types';
 import { useFileManager } from '../../context/FileManagerContext';
 import { FileIcon, getFileTypeDetails } from './FileIcon';
@@ -21,8 +21,6 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
     selectedFileKeys,
     toggleSelectFile,
     toggleStar,
-    downloadFile,
-    trashFile,
   } = useFileManager();
 
   const key = cacheKey(file.ref);
@@ -39,28 +37,29 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
         }
       }}
       onDoubleClick={() => onDoubleClick(file)}
-      className={`group relative bg-white dark:bg-slate-900 rounded-2xl border transition-all duration-150 p-3 flex flex-col justify-between cursor-pointer select-none hover:shadow-md ${
+      className={`group relative bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border transition-colors duration-150 p-3 flex flex-col justify-between cursor-pointer select-none ${
         isSelected
-          ? 'border-blue-500 bg-blue-50/40 dark:bg-blue-950/40 ring-2 ring-blue-500/20'
-          : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+          ? 'border-[#1E4DD8] dark:border-[#5B8DEF] bg-[#EFF4FF] dark:bg-[#182236]'
+          : 'border-[#DCE0EC] dark:border-[#222C42] hover:border-[#B5C0D6] dark:hover:border-[#344363]'
       }`}
     >
-      {/* Top Header: Account Badge & Selection Checkbox */}
+      {/* Top Row: Account Attribution & Selection */}
       <div className="flex items-center justify-between mb-2">
         <AccountBadge accountId={file.ref.accountId} />
 
-        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               toggleStar(file);
             }}
-            className={`p-1 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition ${
-              file.isStarred ? 'text-amber-500 fill-amber-500 opacity-100' : 'text-slate-400'
+            className={`p-1 rounded-md hover:bg-[#ECEEF4] dark:hover:bg-[#182236] transition-colors duration-150 ${
+              file.isStarred ? 'text-[#B7791F] opacity-100' : 'text-[#5A606D] dark:text-[#9DA7BB]'
             }`}
-            title={file.isStarred ? 'Starred' : 'Star file'}
+            title={file.isStarred ? 'Unstar' : 'Star'}
           >
-            <Star className={`w-4 h-4 ${file.isStarred ? 'fill-amber-400' : ''}`} />
+            <Star className={`w-4 h-4 stroke-[1.5] ${file.isStarred ? 'fill-[#D97706]' : ''}`} />
           </button>
 
           <input
@@ -71,65 +70,48 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
               toggleSelectFile(key);
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+            aria-label={`Select ${file.name}`}
+            className="w-4 h-4 rounded accent-[#1E4DD8] cursor-pointer"
           />
         </div>
       </div>
 
-      {/* Center preview/icon with category-themed ambient backdrop */}
-      <div
-        className={`relative h-28 flex items-center justify-center my-1 rounded-xl overflow-hidden border transition-all duration-200 ${
-          file.thumbnailLink
-            ? 'bg-slate-900/5 dark:bg-slate-950 border-slate-200/80 dark:border-slate-800'
-            : `${fileMeta.bgLightClass} dark:bg-slate-800/80 ${fileMeta.borderClass} dark:border-slate-700`
-        }`}
-      >
+      {/* Preview Box — nested radius = outer(12) - pad(4) => 8px (rounded-lg) */}
+      <div className="relative h-28 flex items-center justify-center my-1 rounded-lg overflow-hidden border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B]">
         {file.thumbnailLink ? (
-          <>
-            <img
-              src={file.thumbnailLink}
-              alt={file.name}
-              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-              loading="lazy"
-            />
-            {/* Format badge on thumbnail */}
-            <span
-              className={`absolute top-2 left-2 text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs uppercase tracking-wider backdrop-blur-md bg-white/90 border border-slate-200 ${fileMeta.textColorClass}`}
-            >
-              {fileMeta.badgeText}
-            </span>
-          </>
+          <img
+            src={file.thumbnailLink}
+            alt={file.name}
+            className="w-full h-full object-cover"
+            loading="lazy"
+          />
         ) : (
           <div className="flex flex-col items-center justify-center gap-1.5">
             <FileIcon
               mimeType={file.mimeType}
               fileName={file.name}
               isFolder={file.isFolder}
-              className="w-10 h-10 transition-transform group-hover:scale-110 duration-200"
+              className="w-9 h-9"
             />
-            <span
-              className={`text-[9px] font-bold font-mono px-2 py-0.5 rounded-full border shadow-2xs uppercase tracking-wider ${fileMeta.bgLightClass} ${fileMeta.borderClass} ${fileMeta.textColorClass}`}
-            >
+            <span className="text-[12px] font-mono text-[#5A606D] dark:text-[#9DA7BB]">
               {fileMeta.badgeText}
             </span>
           </div>
         )}
       </div>
 
-      {/* Bottom Info */}
+      {/* Bottom File Meta */}
       <div className="mt-2 space-y-1">
-        <div className="flex items-center justify-between gap-1">
-          <p
-            className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition"
-            title={file.name}
-          >
-            {file.name}
-          </p>
-        </div>
+        <p
+          className="text-[13px] font-medium text-[#16181D] dark:text-[#EEF0F4] truncate"
+          title={file.name}
+        >
+          {file.name}
+        </p>
 
-        <div className="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500">
+        <div className="flex items-center justify-between text-[12px] text-[#5A606D] dark:text-[#9DA7BB] font-mono tabular-nums">
           <span className="truncate max-w-[100px]">{formatShortDate(file.modifiedTimeMillis)}</span>
-          <span className="font-mono text-[10px]">
+          <span>
             {file.isFolder ? 'Folder' : humanReadableBytes(file.sizeBytes)}
           </span>
         </div>

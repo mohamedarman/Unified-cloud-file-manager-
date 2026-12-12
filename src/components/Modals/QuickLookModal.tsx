@@ -50,19 +50,17 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#16181D]/40 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[88vh] text-slate-900 dark:text-slate-100 transition-colors"
+        className="w-full max-w-3xl bg-[#ffffff] dark:bg-[#121928] rounded-xl shadow-[0_24px_48px_rgba(23,23,23,0.16)] dark:shadow-[0_24px_48px_rgba(0,0,0,0.55)] border border-[#DCE0EC] dark:border-[#222C42] overflow-hidden flex flex-col max-h-[88vh] text-[#16181D] dark:text-[#EEF0F4]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#DCE0EC] dark:border-[#222C42]">
           <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${meta.bgLightClass} dark:bg-slate-800 ${meta.borderClass} dark:border-slate-700`}
-            >
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B]">
               <FileIcon
                 mimeType={file.mimeType}
                 fileName={file.name}
@@ -71,10 +69,10 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
               />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-semibold truncate" title={file.name}>
+              <h3 className="text-sm font-medium truncate" title={file.name}>
                 {file.name}
               </h3>
-              <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-2 text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
                 <AccountBadge accountId={file.ref.accountId} />
                 <span>·</span>
                 <span>{meta.label}</span>
@@ -96,20 +94,20 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                 toggleStar(file);
                 toast.success(file.isStarred ? 'Removed from starred' : 'Added to starred');
               }}
-              className={`p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition ${
-                file.isStarred ? 'text-amber-500' : 'text-slate-500'
+              className={`p-1.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] transition-colors cursor-pointer ${
+                file.isStarred ? 'text-[#f59e0b]' : 'text-[#5A606D] dark:text-[#9DA7BB]'
               }`}
               title={file.isStarred ? 'Starred' : 'Star file'}
             >
-              <Star className={`w-4 h-4 ${file.isStarred ? 'fill-amber-400' : ''}`} />
+              <Star className={`w-4 h-4 stroke-[1.5] ${file.isStarred ? 'fill-[#f59e0b]' : ''}`} />
             </button>
 
             <button
               onClick={handleCopyLink}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition"
-              title="Copy Share Link"
+              className="p-1.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] text-[#5A606D] dark:text-[#9DA7BB] transition-colors cursor-pointer"
+              title="Copy link"
             >
-              <Share2 className="w-4 h-4" />
+              <Share2 className="w-4 h-4 stroke-[1.5]" />
             </button>
 
             {!file.isFolder && (
@@ -118,10 +116,10 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                   downloadFile(file);
                   toast.success(`Downloading ${file.name}`);
                 }}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 transition"
+                className="p-1.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] text-[#5A606D] dark:text-[#9DA7BB] transition-colors cursor-pointer"
                 title="Download"
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-4 h-4 stroke-[1.5]" />
               </button>
             )}
 
@@ -130,55 +128,53 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                 onClose();
                 onOpenDetails(file);
               }}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-blue-600 dark:text-blue-400 transition"
-              title="Open full inspector"
+              className="p-1.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] text-[#1E4DD8] dark:text-[#5B8DEF] transition-colors cursor-pointer"
+              title="Open details"
             >
-              <Maximize2 className="w-4 h-4" />
+              <Maximize2 className="w-4 h-4 stroke-[1.5]" />
             </button>
 
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition"
+              className="p-1.5 rounded-lg hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] transition-colors cursor-pointer"
               title="Close (Esc)"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4 stroke-[1.5]" />
             </button>
           </div>
         </div>
 
         {/* Preview Area */}
-        <div className="flex-1 min-h-[300px] max-h-[500px] overflow-y-auto bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6 relative">
+        <div className="flex-1 min-h-[300px] max-h-[500px] overflow-y-auto bg-[#F5F6FA] dark:bg-[#0B101B] flex items-center justify-center p-6 relative">
           {file.thumbnailLink ? (
             <img
               src={file.thumbnailLink}
               alt={file.name}
-              className="max-h-[460px] max-w-full rounded-xl shadow-md object-contain border border-slate-200 dark:border-slate-800"
+              className="max-h-[460px] max-w-full rounded-lg object-contain border border-[#DCE0EC] dark:border-[#222C42]"
             />
           ) : file.previewText ? (
-            <div className="w-full max-w-xl bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm font-mono text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed max-h-[440px] overflow-y-auto">
-              <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-100 dark:border-slate-800 text-[11px] text-slate-400">
-                <span>Text Preview</span>
-                <span>UTF-8 Document</span>
+            <div className="w-full max-w-xl bg-[#ffffff] dark:bg-[#121928] p-5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] font-mono text-[12px] text-[#16181D] dark:text-[#EEF0F4] whitespace-pre-wrap leading-relaxed max-h-[440px] overflow-y-auto">
+              <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#DCE0EC] dark:border-[#222C42] text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                <span>Text preview</span>
+                <span>UTF-8</span>
               </div>
               {file.previewText}
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center text-center p-8 space-y-3">
-              <div
-                className={`w-16 h-16 rounded-2xl flex items-center justify-center border shadow-xs ${meta.bgLightClass} dark:bg-slate-850 ${meta.borderClass} dark:border-slate-700`}
-              >
+              <div className="w-14 h-14 rounded-xl flex items-center justify-center border border-[#DCE0EC] dark:border-[#222C42] bg-[#ffffff] dark:bg-[#121928]">
                 <FileIcon
                   mimeType={file.mimeType}
                   fileName={file.name}
                   isFolder={file.isFolder}
-                  className="w-8 h-8"
+                  className="w-7 h-7"
                 />
               </div>
               <div>
-                <p className="font-semibold text-slate-800 dark:text-slate-200">
+                <p className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
                   {file.name}
                 </p>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1">
                   {meta.label} · {file.mimeType}
                 </p>
               </div>
@@ -187,15 +183,15 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
         </div>
 
         {/* Footer info bar */}
-        <div className="px-5 py-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+        <div className="px-5 py-3 bg-[#ffffff] dark:bg-[#121928] border-t border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-between text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
           <div className="flex items-center gap-4">
             <span className="flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
-              <span>Modified: <strong className="text-slate-700 dark:text-slate-300 font-mono text-[11px]">{formatDate(file.modifiedTimeMillis)}</strong></span>
+              <Clock className="w-3.5 h-3.5 stroke-[1.5]" />
+              <span>Modified <span className="text-[#16181D] dark:text-[#EEF0F4] font-mono tabular-nums">{formatDate(file.modifiedTimeMillis)}</span></span>
             </span>
             <span className="flex items-center gap-1.5">
-              <HardDrive className="w-3.5 h-3.5 text-slate-400" />
-              <span>Storage: <strong className="text-slate-700 dark:text-slate-300 font-mono text-[11px]">{file.isFolder ? 'Folder' : humanReadableBytes(file.sizeBytes)}</strong></span>
+              <HardDrive className="w-3.5 h-3.5 stroke-[1.5]" />
+              <span>Size <span className="text-[#16181D] dark:text-[#EEF0F4] font-mono tabular-nums">{file.isFolder ? 'Folder' : humanReadableBytes(file.sizeBytes)}</span></span>
             </span>
           </div>
 
@@ -205,9 +201,9 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                 onClose();
                 onOpenDetails(file);
               }}
-              className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium transition cursor-pointer text-xs shadow-xs"
+              className="px-3 py-1.5 rounded-lg bg-[#16181D] hover:bg-[#2a2a2a] dark:bg-[#EEF0F4] dark:hover:bg-[#d4d4d4] text-[#ffffff] dark:text-[#16181D] font-medium transition-colors cursor-pointer text-[12px]"
             >
-              Open Details
+              Open details
             </button>
           </div>
         </div>

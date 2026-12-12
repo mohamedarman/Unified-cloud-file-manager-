@@ -1,9 +1,11 @@
 package com.unifiedcloud.filemanager
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import okhttp3.FormBody
@@ -11,13 +13,20 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /**
- * Performs native OAuth 2.0 + PKCE code exchange and refresh-token HTTP requests
- * outside the WebView using [OkHttpClient] and configured [BuildConfig] client IDs.
+ * Performs native Google OAuth 2.0 + PKCE code exchange and refresh-token HTTP requests
+ * outside the WebView using [OkHttpClient] and configured [BuildConfig.GOOGLE_OAUTH_CLIENT_ID].
  */
 internal class NativeOAuthClient(
     private val httpClient: OkHttpClient = OkHttpClient(),
+    private val clientIdOverride: String? = null,
+    private val tokenEndpointOverride: String? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+
+    private fun JsonElement?.stringOrNull(): String? = (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content
+
+    private fun JsonElement?.longValueOrNull(): Long? =
+        (this as? JsonPrimitive)?.takeUnless { it is JsonNull }?.longOrNull
 
     fun exchangeCode(
         provider: String,
@@ -27,7 +36,7 @@ internal class NativeOAuthClient(
     ): String {
         val config =
             endpointFor(provider)
-                ?: return errorJson("Provider $provider OAuth client ID is not configured in BuildConfig")
+                ?: return errorJson("Google Drive OAuth client ID is not configured in BuildConfig")
         if (code.isBlank() || codeVerifier.isBlank()) {
             return errorJson("Missing OAuth authorization code or PKCE verifier")
         }
@@ -48,7 +57,7 @@ internal class NativeOAuthClient(
     ): String {
         val config =
             endpointFor(provider)
-                ?: return errorJson("Provider $provider OAuth client ID is not configured in BuildConfig")
+                ?: return errorJson("Google Drive OAuth client ID is not configured in BuildConfig")
         if (refreshToken.isBlank()) {
             return errorJson("Missing refresh token")
         }
@@ -79,40 +88,28 @@ internal class NativeOAuthClient(
                 val parsed = json.parseToJsonElement(rawBody).jsonObject
                 buildJsonObject {
                     put("ok", true)
-                    put("accessToken", parsed["access_token"]?.jsonPrimitive?.content.orEmpty())
-                    put("idToken", parsed["id_token"]?.jsonPrimitive?.content.orEmpty())
-                    put("refreshToken", parsed["refresh_token"]?.jsonPrimitive?.content.orEmpty())
+                    put("accessToken", parsed["access_token"].stringOrNull().orEmpty())
+                    put("idToken", parsed["id_token"].stringOrNull().orEmpty())
+                    put("refreshToken", parsed["refresh_token"].stringOrNull().orEmpty())
                     put(
                         "expiresInSeconds",
-                        parsed["expires_in"]?.jsonPrimitive?.longOrNull ?: DEFAULT_EXPIRES_SEC,
+                        parsed["expires_in"].longValueOrNull() ?: DEFAULT_EXPIRES_SEC,
                     )
-                    put("scope", parsed["scope"]?.jsonPrimitive?.content.orEmpty())
+                    put("scope", parsed["scope"].stringOrNull().orEmpty())
                 }.toString()
             }
         }.getOrElse { err ->
             errorJson(err.message ?: "OAuth token network error")
         }
 
-    private fun endpointFor(provider: String): OAuthProviderEndpoint? =
-        when (provider.uppercase()) {
-            "GOOGLE_DRIVE" ->
-                BuildConfig.GOOGLE_OAUTH_CLIENT_ID.takeIf { it.isNotBlank() }?.let {
-                    OAuthProviderEndpoint(it, "https://oauth2.googleapis.com/token")
-                }
-            "ONE_DRIVE" ->
-                BuildConfig.ONEDRIVE_CLIENT_ID.takeIf { it.isNotBlank() }?.let {
-                    OAuthProviderEndpoint(it, "https://login.microsoftonline.com/common/oauth2/v2.0/token")
-                }
-            "DROPBOX" ->
-                BuildConfig.DROPBOX_CLIENT_ID.takeIf { it.isNotBlank() }?.let {
-                    OAuthProviderEndpoint(it, "https://api.dropboxapi.com/oauth2/token")
-                }
-            "BOX" ->
-                BuildConfig.BOX_CLIENT_ID.takeIf { it.isNotBlank() }?.let {
-                    OAuthProviderEndpoint(it, "https://api.box.com/oauth2/token")
-                }
-            else -> null
-        }
+    private fun endpointFor(provider: String): OAuthProviderEndpoint? {
+        if (provider.uppercase() != GOOGLE_DRIVE_PROVIDER) return null
+        val clientId =
+            (clientIdOverride ?: BuildConfig.GOOGLE_OAUTH_CLIENT_ID).takeIf { it.isNotBlank() }
+                ?: return null
+        val endpoint = tokenEndpointOverride ?: GOOGLE_TOKEN_ENDPOINT
+        return OAuthProviderEndpoint(clientId, endpoint)
+    }
 
     private fun errorJson(message: String): String =
         buildJsonObject {
@@ -127,5 +124,7 @@ internal class NativeOAuthClient(
 
     companion object {
         private const val DEFAULT_EXPIRES_SEC = 3600L
+        private const val GOOGLE_DRIVE_PROVIDER = "GOOGLE_DRIVE"
+        private const val GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
     }
 }

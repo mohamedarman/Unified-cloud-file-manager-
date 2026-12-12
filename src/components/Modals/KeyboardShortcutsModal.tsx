@@ -53,31 +53,32 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/75 backdrop-blur-sm animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#16181D]/40 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-150"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col text-slate-900 dark:text-slate-100 transition-colors"
+        className="w-full max-w-xl bg-[#ffffff] dark:bg-[#121928] rounded-xl shadow-[0_24px_48px_rgba(23,23,23,0.16)] dark:shadow-[0_24px_48px_rgba(0,0,0,0.55)] border border-[#DCE0EC] dark:border-[#222C42] overflow-hidden flex flex-col text-[#16181D] dark:text-[#EEF0F4]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#DCE0EC] dark:border-[#222C42]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-purple-50 dark:bg-purple-950/60 border border-purple-200 dark:border-purple-800 flex items-center justify-center text-purple-600 dark:text-purple-400">
-              <Keyboard className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-center text-[#5A606D] dark:text-[#9DA7BB]">
+              <Keyboard className="w-4 h-4 stroke-[1.5]" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold">Keyboard Shortcuts</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Speed up file operations and navigation across all clouds
+              <h3 className="text-sm font-medium">Keyboard shortcuts</h3>
+              <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                Navigate files and Drive views quickly
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            aria-label="Close shortcuts"
+            className="p-1.5 rounded-lg text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4 stroke-[1.5]" />
           </button>
         </div>
 
@@ -85,16 +86,16 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
         <div className="p-5 space-y-5 overflow-y-auto max-h-[70vh]">
           {shortcutGroups.map((group) => (
             <div key={group.category} className="space-y-2">
-              <h4 className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+              <h4 className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB]">
                 {group.category}
               </h4>
-              <div className="rounded-xl border border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden bg-slate-50/50 dark:bg-slate-850/50">
+              <div className="rounded-lg border border-[#DCE0EC] dark:border-[#222C42] divide-y divide-[#DCE0EC] dark:divide-[#222C42] overflow-hidden bg-[#F5F6FA] dark:bg-[#0B101B]">
                 {group.items.map((item, idx) => (
                   <div
                     key={idx}
-                    className="flex items-center justify-between px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between px-3.5 py-2.5 text-[13px]"
                   >
-                    <span className="text-slate-700 dark:text-slate-300 font-medium">
+                    <span className="text-[#16181D] dark:text-[#EEF0F4]">
                       {item.description}
                     </span>
                     <div className="flex items-center gap-1 shrink-0 ml-4">
@@ -102,14 +103,14 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
                         k === '/' || k === 'then' ? (
                           <span
                             key={kidx}
-                            className="text-[10px] text-slate-400 px-0.5"
+                            className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] px-0.5"
                           >
                             {k}
                           </span>
                         ) : (
                           <kbd
                             key={kidx}
-                            className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-mono shadow-2xs text-slate-800 dark:text-slate-200"
+                            className="px-2 py-0.5 rounded border border-[#DCE0EC] dark:border-[#222C42] bg-[#ffffff] dark:bg-[#121928] text-[12px] font-mono text-[#16181D] dark:text-[#EEF0F4]"
                           >
                             {k}
                           </kbd>
@@ -124,11 +125,11 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3 bg-slate-50 dark:bg-slate-850 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
-          <span>Tip: Press <kbd className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px]">?</kbd> anywhere to open this dialog</span>
+        <div className="px-5 py-3 bg-[#F5F6FA] dark:bg-[#0B101B] border-t border-[#DCE0EC] dark:border-[#222C42] flex items-center justify-between text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+          <span>Press <kbd className="px-1.5 py-0.5 rounded bg-[#ffffff] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] font-mono text-[12px]">?</kbd> anytime to open</span>
           <button
             onClick={onClose}
-            className="px-3 py-1 rounded-lg bg-slate-200 dark:bg-slate-750 text-slate-800 dark:text-slate-200 font-medium hover:bg-slate-300 dark:hover:bg-slate-700 transition"
+            className="px-3.5 py-1.5 rounded-lg bg-[#16181D] dark:bg-[#EEF0F4] text-[#ffffff] dark:text-[#16181D] font-medium hover:bg-[#2a2a2a] dark:hover:bg-[#d4d4d4] transition-colors cursor-pointer"
           >
             Done
           </button>

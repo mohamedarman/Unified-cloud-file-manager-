@@ -39,7 +39,7 @@ object Redactor {
             hash = hash xor char.code.toLong()
             hash *= FNV_PRIME
         }
-        return hash.toString(HEX_RADIX).takeLast(TAG_WIDTH).padStart(TAG_WIDTH, '0')
+        return hash.toULong().toString(HEX_RADIX).takeLast(TAG_WIDTH).padStart(TAG_WIDTH, '0')
     }
 
     /**

@@ -41,10 +41,18 @@ class RedactorTest {
     }
 
     @Test
-    fun `file tag is a fixed short width`() {
-        val tag = Redactor.fileRefTag(1, "x")
+    fun `file tag is a fixed short width of lowercase hex without minus sign`() {
+        val samples =
+            listOf(
+                Redactor.fileRefTag(1, "x"),
+                Redactor.fileRefTag(2, "negative_hash_candidate_12345"),
+                Redactor.fileRefTag(99, "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"),
+            )
 
-        assertEquals(12, tag.length)
+        samples.forEach { tag ->
+            assertEquals(12, tag.length)
+            assertTrue("expected pure hex tag, got: $tag", tag.all { it in '0'..'9' || it in 'a'..'f' })
+        }
     }
 
     // --- secrets ------------------------------------------------------------

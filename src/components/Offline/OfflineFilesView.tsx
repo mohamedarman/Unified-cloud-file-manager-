@@ -22,45 +22,46 @@ export const OfflineFilesView: React.FC<OfflineFilesViewProps> = ({ onOpenDetail
   const offlineFiles = files.filter((f) => !f.isTrashed && f.isOfflineAvailable);
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 bg-slate-50/50 dark:bg-slate-950 transition-colors">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <WifiOff className="w-6 h-6 text-emerald-600" />
-            <span>Offline Pinned Files Cache</span>
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            File bytes cached in IndexedDB / Android Native Cache for offline reading and instant download
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 text-xs bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-xl font-medium">
-            <HardDrive className="w-4 h-4 text-emerald-600" />
-            <span>
-              Cache Used: {humanReadableBytes(offlineCacheStats.totalBytes)} ({offlineCacheStats.pinnedCount} pinned)
-            </span>
+    <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-[#F5F6FA] dark:bg-[#0B101B] transition-colors duration-150">
+      <div className="max-w-[1440px] mx-auto space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#DCE0EC] dark:border-[#222C42]">
+          <div>
+            <h1 className="font-display text-[28px] leading-[1.15] font-semibold tracking-[-0.02em] text-[#16181D] dark:text-[#EEF0F4]">
+              Offline pinned files
+            </h1>
+            <p className="text-[14px] text-[#5A606D] dark:text-[#9DA7BB] mt-1">
+              File bytes stored in local IndexedDB or Android cache for offline reading
+            </p>
           </div>
 
-          {offlineCacheStats.pinnedCount > 0 && (
-            <button
-              onClick={() => void evictOfflineCache()}
-              className="flex items-center gap-1.5 text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-xl font-medium transition cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Evict Cache</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            <div className="h-9 flex items-center gap-2 text-[13px] bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42] px-3 rounded-lg font-mono tabular-nums">
+              <HardDrive className="w-4 h-4 stroke-[1.5] text-[#1E4DD8] dark:text-[#5B8DEF]" />
+              <span>
+                {humanReadableBytes(offlineCacheStats.totalBytes)} ({offlineCacheStats.pinnedCount} pinned)
+              </span>
+            </div>
+
+            {offlineCacheStats.pinnedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => void evictOfflineCache()}
+                className="h-9 flex items-center gap-1.5 text-[13px] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#B91C1C] dark:text-[#F87171] border border-[#DCE0EC] dark:border-[#222C42] px-3 rounded-lg font-medium transition-colors duration-150 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4 stroke-[1.5]" />
+                <span>Evict cache</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
 
       {offlineFiles.length === 0 ? (
-        <div className="h-64 flex flex-col items-center justify-center text-slate-400 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-          <FileQuestion className="w-12 h-12 text-slate-300 mb-2" />
-          <p className="font-semibold text-slate-700 dark:text-slate-200 text-sm">No files pinned for offline access</p>
-          <p className="text-xs text-slate-400 mt-1 max-w-sm">
-            Open any file&apos;s Details menu and select &quot;Pin for Offline Access&quot; to download and store its bytes in the local device cache.
+        <div className="h-64 flex flex-col items-center justify-center text-[#5A606D] dark:text-[#9DA7BB] text-center bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] px-4">
+          <FileQuestion className="w-10 h-10 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C] mb-2.5" />
+          <p className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-sm">No files pinned for offline access</p>
+          <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1 max-w-sm">
+            Open any file&apos;s Details menu and select Pin for offline access to store a local copy.
           </p>
         </div>
       ) : viewMode === 'grid' ? (
@@ -75,14 +76,16 @@ export const OfflineFilesView: React.FC<OfflineFilesViewProps> = ({ onOpenDetail
           ))}
         </div>
       ) : (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">
+        <div className="bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border border-[#DCE0EC] dark:border-[#222C42] overflow-hidden">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                <th className="px-3 py-2">Name</th>
-                <th className="px-3 py-2">Account</th>
-                <th className="px-3 py-2 hidden sm:table-cell">Cached Size</th>
-                <th className="px-3 py-2 text-right">Action</th>
+              <tr className="bg-[#F5F6FA] dark:bg-[#0B101B] border-b border-[#DCE0EC] dark:border-[#222C42] text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB]">
+                <th className="py-2.5 pl-4 pr-2 w-8 text-center">★</th>
+                <th className="py-2.5 px-3">Name</th>
+                <th className="py-2.5 px-3 hidden sm:table-cell">Account</th>
+                <th className="py-2.5 px-3 hidden md:table-cell">Size</th>
+                <th className="py-2.5 px-3 hidden lg:table-cell">Modified</th>
+                <th className="py-2.5 pr-4 pl-2 text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -98,6 +101,7 @@ export const OfflineFilesView: React.FC<OfflineFilesViewProps> = ({ onOpenDetail
           </table>
         </div>
       )}
+      </div>
     </div>
   );
 };

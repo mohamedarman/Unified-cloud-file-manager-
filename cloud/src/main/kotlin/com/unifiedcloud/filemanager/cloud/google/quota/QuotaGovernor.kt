@@ -232,6 +232,24 @@ class QuotaGovernor(
         toWake.forEach { it.complete(Unit) }
     }
 
+    private fun tryAcquireForQueue(accountId: LocalAccountId): Admission {
+        synchronized(lock) {
+            val forAccount = inFlightByAccount[accountId] ?: 0
+            if (forAccount >= perAccountLimit) {
+                return Admission.Refused(Refusal.PER_ACCOUNT_LIMIT)
+            }
+            if (inFlightTotal >= globalLimit) {
+                return Admission.Refused(Refusal.GLOBAL_LIMIT)
+            }
+            if (!requestBudget.tryConsume()) {
+                return Admission.Refused(Refusal.RATE_BUDGET_EXHAUSTED)
+            }
+            inFlightByAccount[accountId] = forAccount + 1
+            inFlightTotal++
+            return Admission.Granted
+        }
+    }
+
     /**
      * Suspends in a FIFO queue until a concurrency slot is available for [accountId]
      * or [maxWaitMillis] elapses, so multi-file uploads queue cleanly rather than
@@ -241,7 +259,7 @@ class QuotaGovernor(
         accountId: LocalAccountId,
         maxWaitMillis: Long = DEFAULT_QUEUE_TIMEOUT_MILLIS,
     ): Admission {
-        var lastAdmission: Admission = tryAcquire(accountId)
+        var lastAdmission: Admission = tryAcquireForQueue(accountId)
         if (isTerminalAdmission(lastAdmission)) {
             return lastAdmission
         }
@@ -252,10 +270,10 @@ class QuotaGovernor(
                     waiters.addLast(waiter)
                 }
                 try {
-                    lastAdmission = tryAcquire(accountId)
+                    lastAdmission = tryAcquireForQueue(accountId)
                     if (!isTerminalAdmission(lastAdmission)) {
                         waiter.await()
-                        lastAdmission = tryAcquire(accountId)
+                        lastAdmission = tryAcquireForQueue(accountId)
                     }
                 } finally {
                     synchronized(lock) {

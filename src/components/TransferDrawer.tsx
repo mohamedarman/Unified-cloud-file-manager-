@@ -87,74 +87,71 @@ export const TransferDrawer: React.FC = () => {
     return (
       <div
         onClick={() => setIsMinimized(false)}
-        className="fixed bottom-4 right-4 z-40 bg-slate-900/95 dark:bg-slate-900/95 backdrop-blur-md text-white border border-slate-700/80 rounded-2xl p-2.5 px-3.5 shadow-2xl flex items-center gap-3 cursor-pointer hover:border-blue-500 transition-all group select-none"
+        className="fixed bottom-4 right-4 z-40 bg-[#0B101B] text-[#EEF0F4] border border-[#222C42] rounded-xl p-2.5 px-3.5 shadow-[0_8px_24px_rgba(6,10,20,0.35)] flex items-center gap-3 cursor-pointer hover:border-[#344363] transition-colors duration-150 group select-none"
       >
         <div className="relative flex items-center justify-center">
           {activeTransfers.length > 0 ? (
-            <>
-              <Activity className="w-4 h-4 text-blue-400 animate-pulse" />
-              <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-blue-500" />
-            </>
+            <Activity className="w-4 h-4 stroke-[1.5] text-[#5B8DEF]" />
           ) : (
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <CheckCircle2 className="w-4 h-4 stroke-[1.5] text-[#2DD4BF]" />
           )}
         </div>
 
         <div className="flex flex-col">
-          <div className="flex items-center gap-1.5 text-xs font-semibold">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium">
             <span>
               {activeTransfers.length > 0
-                ? `${activeTransfers.length} Active Transfer${activeTransfers.length > 1 ? 's' : ''}`
-                : 'All Transfers Complete'}
+                ? `${activeTransfers.length} active transfer${activeTransfers.length > 1 ? 's' : ''}`
+                : 'Transfers complete'}
             </span>
             {activeTransfers.length > 0 && (
-              <span className="text-[10px] font-mono text-blue-400 font-bold">
+              <span className="text-[12px] font-mono tabular-nums text-[#5B8DEF] font-medium">
                 {overallProgress}%
               </span>
             )}
           </div>
           {activeTransfers.length > 0 && (
-            <span className="text-[10px] text-slate-400 font-mono">
-              {humanReadableBytes(aggregateSpeed)}/s aggregate
+            <span className="text-[12px] text-[#9DA7BB] font-mono tabular-nums">
+              {humanReadableBytes(aggregateSpeed)}/s
             </span>
           )}
         </div>
 
         <button
-          className="text-slate-400 group-hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
-          title="Expand Transfer Drawer"
+          className="text-[#9DA7BB] group-hover:text-[#EEF0F4] p-1 rounded-md hover:bg-[#182236] transition-colors cursor-pointer"
+          title="Expand transfers"
         >
-          <ChevronUp className="w-4 h-4" />
+          <ChevronUp className="w-4 h-4 stroke-[1.5]" />
         </button>
       </div>
     );
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-40 w-96 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden text-xs flex flex-col transition-all duration-200">
-      {/* 1. Header with Aggregate Progress Overview */}
-      <div className="bg-slate-900 text-white p-3.5 flex flex-col gap-2.5 select-none">
+    <div className="fixed bottom-4 right-4 z-40 w-96 max-w-[calc(100vw-2rem)] bg-[#FFFFFF] dark:bg-[#121928] rounded-xl shadow-[0_18px_40px_rgba(11,16,27,0.22)] dark:shadow-[0_18px_40px_rgba(6,10,20,0.55)] border border-[#DCE0EC] dark:border-[#222C42] overflow-hidden text-[12px] flex flex-col">
+      {/* Header */}
+      <div className="bg-[#0B101B] text-[#EEF0F4] p-3.5 flex flex-col gap-2.5 select-none">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-blue-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg bg-[#121928] border border-[#222C42] flex items-center justify-center">
               {activeTransfers.length > 0 ? (
-                <Activity className="w-4 h-4 animate-pulse text-blue-400" />
+                <Activity className="w-4 h-4 stroke-[1.5] text-[#5B8DEF]" />
               ) : (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <CheckCircle2 className="w-4 h-4 stroke-[1.5] text-[#2DD4BF]" />
               )}
             </div>
 
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-bold text-xs">Transfers & Background Tasks</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-300 font-semibold border border-slate-700">
+                <span className="font-display font-semibold text-[13px]">Transfers</span>
+                <span className="text-[12px] font-mono tabular-nums px-1.5 py-0.2 rounded-full bg-[#182236] text-[#CBD3E2] border border-[#222C42]">
                   {transfers.length}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-400 font-mono">
+              <p className="text-[12px] text-[#9DA7BB] font-mono tabular-nums">
                 {activeTransfers.length > 0
-                  ? `${activeTransfers.length} running · ${humanReadableBytes(aggregateSpeed)}/s`
-                  : 'Idle · No active tasks'}
+                  ? `${activeTransfers.length} active at ${humanReadableBytes(aggregateSpeed)}/s`
+                  : 'Idle'}
               </p>
             </div>
           </div>
@@ -163,20 +160,20 @@ export const TransferDrawer: React.FC = () => {
             {completedTransfers.length > 0 && (
               <button
                 onClick={clearCompletedTransfers}
-                className="text-slate-400 hover:text-white p-1 rounded-md hover:bg-slate-800 transition text-[10px] flex items-center gap-1"
-                title="Clear completed tasks"
+                className="text-[#9DA7BB] hover:text-[#EEF0F4] p-1.5 rounded-md hover:bg-[#182236] transition-colors text-[12px] flex items-center gap-1 cursor-pointer"
+                title="Clear finished tasks"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3.5 h-3.5 stroke-[1.5]" />
                 <span className="hidden sm:inline">Clear</span>
               </button>
             )}
 
             <button
               onClick={() => setIsMinimized(true)}
-              className="text-slate-400 hover:text-white p-1 rounded-md hover:bg-slate-800 transition"
+              className="text-[#9DA7BB] hover:text-[#EEF0F4] p-1.5 rounded-md hover:bg-[#182236] transition-colors cursor-pointer"
               title="Minimize drawer"
             >
-              <ChevronDown className="w-4 h-4" />
+              <ChevronDown className="w-4 h-4 stroke-[1.5]" />
             </button>
           </div>
         </div>
@@ -184,13 +181,13 @@ export const TransferDrawer: React.FC = () => {
         {/* Global Aggregate Progress Bar */}
         {activeTransfers.length > 0 && (
           <div className="space-y-1 pt-1">
-            <div className="flex justify-between items-center text-[10px] text-slate-300 font-mono">
-              <span>Overall Fleet Progress</span>
+            <div className="flex justify-between items-center text-[12px] text-[#CBD3E2] font-mono tabular-nums">
+              <span>Overall progress</span>
               <span>{overallProgress}%</span>
             </div>
-            <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+            <div className="w-full bg-[#182236] rounded-full h-1.5 overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-emerald-400 transition-all duration-300 rounded-full"
+                className="h-full bg-[#5B8DEF] transition-[width] duration-300 rounded-full"
                 style={{ width: `${overallProgress}%` }}
               />
             </div>
@@ -199,52 +196,52 @@ export const TransferDrawer: React.FC = () => {
       </div>
 
       {/* 2. Sub-Header Tabs */}
-      <div className="flex items-center justify-between px-3 py-1.5 bg-slate-100 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800 text-[11px] font-medium text-slate-600 dark:text-slate-400 select-none">
+      <div className="flex items-center justify-between px-3 py-2 bg-[#F5F6FA] dark:bg-[#0B101B] border-b border-[#DCE0EC] dark:border-[#222C42] text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] select-none">
         <div className="flex items-center gap-1">
           <button
             onClick={() => setFilterTab('ALL')}
-            className={`px-2 py-0.5 rounded-md transition ${
+            className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
               filterTab === 'ALL'
-                ? 'bg-white dark:bg-slate-750 text-blue-600 dark:text-blue-400 font-bold shadow-2xs'
-                : 'hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42]'
+                : 'hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
             }`}
           >
             All ({transfers.length})
           </button>
           <button
             onClick={() => setFilterTab('ACTIVE')}
-            className={`px-2 py-0.5 rounded-md transition ${
+            className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
               filterTab === 'ACTIVE'
-                ? 'bg-white dark:bg-slate-750 text-blue-600 dark:text-blue-400 font-bold shadow-2xs'
-                : 'hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42]'
+                : 'hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
             }`}
           >
             Active ({activeTransfers.length})
           </button>
           <button
             onClick={() => setFilterTab('COMPLETED')}
-            className={`px-2 py-0.5 rounded-md transition ${
+            className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
               filterTab === 'COMPLETED'
-                ? 'bg-white dark:bg-slate-750 text-blue-600 dark:text-blue-400 font-bold shadow-2xs'
-                : 'hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-[#FFFFFF] dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42]'
+                : 'hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
             }`}
           >
-            Finished ({completedTransfers.length + failedOrCancelledTransfers.length})
+            Done ({completedTransfers.length + failedOrCancelledTransfers.length})
           </button>
         </div>
 
-        <span className="text-[10px] text-slate-400 font-mono">
-          {humanReadableBytes(transferredBytesAll)} of {humanReadableBytes(totalBytesAll)}
+        <span className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] font-mono tabular-nums">
+          {humanReadableBytes(transferredBytesAll)} / {humanReadableBytes(totalBytesAll)}
         </span>
       </div>
 
       {/* 3. Granular File Transfers List */}
-      <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80 p-2 space-y-2">
+      <div className="max-h-80 overflow-y-auto p-2.5 space-y-2">
         {displayedTransfers.length === 0 ? (
-          <div className="py-8 text-center text-slate-400 space-y-1">
-            <FileCheck className="w-6 h-6 mx-auto text-slate-300 dark:text-slate-600" />
-            <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              No transfers in this view
+          <div className="py-8 text-center text-[#5A606D] dark:text-[#9DA7BB] space-y-1.5">
+            <FileCheck className="w-6 h-6 stroke-[1.5] mx-auto text-[#8E95A2] dark:text-[#7D879C]" />
+            <p className="text-[13px] font-medium text-[#5A606D] dark:text-[#9DA7BB]">
+              No transfers in view
             </p>
           </div>
         ) : (
@@ -268,35 +265,28 @@ export const TransferDrawer: React.FC = () => {
             return (
               <div
                 key={transfer.id}
-                className="p-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50 space-y-2 hover:border-slate-300 dark:hover:border-slate-700 transition"
+                className="p-3 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B] space-y-2"
               >
                 {/* File Title & Direction Header */}
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2 min-w-0">
+                  <div className="flex items-start gap-2.5 min-w-0">
                     <div
-                      className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-                        isUpload
-                          ? 'bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400'
-                          : 'bg-emerald-100 dark:bg-emerald-950/80 text-emerald-600 dark:text-emerald-400'
-                      }`}
-                      title={isUpload ? 'File Upload' : 'File Download'}
+                      className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 mt-0.5 bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] text-[#5A606D] dark:text-[#9DA7BB]"
+                      title={isUpload ? 'Upload' : 'Download'}
                     >
-                      {isUpload ? <Upload className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
+                      {isUpload ? <Upload className="w-3.5 h-3.5 stroke-[1.5]" /> : <Download className="w-3.5 h-3.5 stroke-[1.5]" />}
                     </div>
 
                     <div className="min-w-0">
                       <p
-                        className="font-semibold text-slate-800 dark:text-slate-200 truncate leading-tight"
+                        className="font-medium text-[#16181D] dark:text-[#EEF0F4] truncate leading-tight text-[13px]"
                         title={transfer.fileName}
                       >
                         {transfer.fileName}
                       </p>
-                      <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-slate-400">
+                      <div className="flex items-center gap-2 mt-0.5 text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
                         <span className="font-mono">{accountLabel}</span>
-                        <span>·</span>
-                        <span className="font-mono uppercase font-semibold">
-                          {isUpload ? 'Upload' : 'Download'}
-                        </span>
+                        <span>{isUpload ? 'Upload' : 'Download'}</span>
                       </div>
                     </div>
                   </div>
@@ -307,13 +297,13 @@ export const TransferDrawer: React.FC = () => {
                     {(status.status === 'Running' || status.status === 'Paused') && (
                       <button
                         onClick={() => pauseResumeTransfer(transfer.id)}
-                        className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-750 transition"
+                        className="p-1 rounded-md text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] transition-colors cursor-pointer"
                         title={status.status === 'Running' ? 'Pause transfer' : 'Resume transfer'}
                       >
                         {status.status === 'Running' ? (
-                          <Pause className="w-3.5 h-3.5" />
+                          <Pause className="w-3.5 h-3.5 stroke-[1.5]" />
                         ) : (
-                          <Play className="w-3.5 h-3.5 text-blue-500" />
+                          <Play className="w-3.5 h-3.5 stroke-[1.5] text-[#1E4DD8] dark:text-[#5B8DEF]" />
                         )}
                       </button>
                     )}
@@ -322,10 +312,10 @@ export const TransferDrawer: React.FC = () => {
                     {(status.status === 'Failed' || status.status === 'Cancelled') && (
                       <button
                         onClick={() => retryTransfer(transfer.id)}
-                        className="p-1 rounded-md text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950 transition"
+                        className="p-1 rounded-md text-[#1E4DD8] dark:text-[#5B8DEF] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] transition-colors cursor-pointer"
                         title="Retry transfer"
                       >
-                        <RotateCcw className="w-3.5 h-3.5" />
+                        <RotateCcw className="w-3.5 h-3.5 stroke-[1.5]" />
                       </button>
                     )}
 
@@ -333,64 +323,61 @@ export const TransferDrawer: React.FC = () => {
                     {(status.status === 'Running' || status.status === 'Queued' || status.status === 'Paused') && (
                       <button
                         onClick={() => cancelTransfer(transfer.id)}
-                        className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                        className="p-1 rounded-md text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#B91C1C] hover:bg-[#FEF2F2] dark:hover:bg-[#2A1416] transition-colors cursor-pointer"
                         title="Cancel transfer"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-3.5 h-3.5 stroke-[1.5]" />
                       </button>
                     )}
                   </div>
                 </div>
 
                 {/* Granular Visual Progress Bar */}
-                <div className="space-y-1">
-                  <div className="w-full bg-slate-200/80 dark:bg-slate-800 rounded-full h-2 overflow-hidden p-0.5">
+                <div className="space-y-1.5">
+                  <div className="w-full bg-[#ECEEF4] dark:bg-[#182236] rounded-full h-1.5 overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-300 ${
+                      className={`h-full rounded-full transition-[width] duration-300 ${
                         status.status === 'Completed'
-                          ? 'bg-emerald-500'
+                          ? 'bg-[#0E7C7B] dark:bg-[#2DD4BF]'
                           : status.status === 'Cancelled'
-                          ? 'bg-slate-400'
+                          ? 'bg-[#8E95A2]'
                           : status.status === 'Failed'
-                          ? 'bg-rose-500'
+                          ? 'bg-[#B91C1C]'
                           : status.status === 'Paused'
-                          ? 'bg-amber-400'
-                          : 'bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 animate-pulse'
+                          ? 'bg-[#B7791F]'
+                          : 'bg-[#1E4DD8] dark:bg-[#5B8DEF]'
                       }`}
                       style={{ width: `${Math.max(4, progress)}%` }}
                     />
                   </div>
 
                   {/* Granular Progress Metrics & Speed Telemetry */}
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                    <div className="flex items-center gap-1.5">
+                  <div className="flex items-center justify-between text-[12px] text-[#5A606D] dark:text-[#9DA7BB] font-mono tabular-nums">
+                    <div className="flex items-center gap-2">
                       <span>
                         {humanReadableBytes(transfer.bytesTransferred)} /{' '}
                         {transfer.totalBytes ? humanReadableBytes(transfer.totalBytes) : 'Unknown'}
                       </span>
                       {status.status === 'Running' && status.speedBytesPerSec > 0 && (
-                        <>
-                          <span>·</span>
-                          <span className="text-blue-600 dark:text-blue-400 font-semibold">
-                            {humanReadableBytes(status.speedBytesPerSec)}/s
-                          </span>
-                        </>
+                        <span className="text-[#1E4DD8] dark:text-[#5B8DEF] font-medium">
+                          {humanReadableBytes(status.speedBytesPerSec)}/s
+                        </span>
                       )}
                     </div>
 
                     <div className="flex items-center gap-1.5">
-                      {eta && <span className="text-slate-400">{eta}</span>}
+                      {eta && <span>{eta}</span>}
                       <span
-                        className={`font-semibold px-1 py-0.2 rounded text-[9px] uppercase ${
+                        className={`font-medium ${
                           status.status === 'Completed'
-                            ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400'
+                            ? 'text-[#0E7C7B] dark:text-[#2DD4BF]'
                             : status.status === 'Running'
-                            ? 'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-400'
+                            ? 'text-[#1E4DD8] dark:text-[#5B8DEF]'
                             : status.status === 'Paused'
-                            ? 'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400'
+                            ? 'text-[#B7791F] dark:text-[#FBBF24]'
                             : status.status === 'Failed'
-                            ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-400'
-                            : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
+                            ? 'text-[#B91C1C] dark:text-[#F87171]'
+                            : 'text-[#5A606D] dark:text-[#9DA7BB]'
                         }`}
                       >
                         {status.status === 'Running' ? `${progress}%` : status.status}
@@ -401,7 +388,7 @@ export const TransferDrawer: React.FC = () => {
 
                 {/* Error message detail if failed */}
                 {status.status === 'Failed' && status.error && (
-                  <p className="text-[10px] text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-1.5 rounded-lg">
+                  <p className="text-[12px] text-[#dc2626] dark:text-[#fca5a5] bg-[#fef2f2] dark:bg-[#2a1416] p-2 rounded-md border border-[#fecaca] dark:border-[#5f2226]">
                     {status.error}
                   </p>
                 )}

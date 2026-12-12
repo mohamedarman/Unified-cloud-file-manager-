@@ -121,41 +121,42 @@ export const UploadModal: React.FC<UploadModalProps> = ({ onClose }) => {
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-[#16181D]/40 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-150"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-5 text-slate-900 dark:text-slate-100 transition-colors"
+        className="bg-[#ffffff] dark:bg-[#121928] rounded-xl max-w-lg w-full border border-[#DCE0EC] dark:border-[#222C42] shadow-[0_24px_48px_rgba(23,23,23,0.16)] dark:shadow-[0_24px_48px_rgba(0,0,0,0.55)] p-6 space-y-5 text-[#16181D] dark:text-[#EEF0F4]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="flex items-center justify-between pb-3.5 border-b border-[#DCE0EC] dark:border-[#222C42]">
           <div>
-            <h3 className="font-semibold text-slate-900 dark:text-white text-base">
-              Upload to Cloud Drive
+            <h3 className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-base">
+              Upload to Google Drive
             </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Direct transfer to authorized cloud account
+            <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+              Direct transfer to selected Gmail account
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            aria-label="Close upload dialog"
+            className="p-1.5 rounded-lg text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 stroke-[1.5]" />
           </button>
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 text-xs flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
+          <div className="p-3 rounded-lg bg-[#fef2f2] dark:bg-[#2a1416] border border-[#fecaca] dark:border-[#5f2226] text-[#dc2626] dark:text-[#fca5a5] text-[12px] flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 stroke-[1.5] shrink-0 mt-0.5" />
             <span>{error}</span>
           </div>
         )}
 
         {/* 1. Account Target */}
         <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-            1. Target Cloud Account <span className="text-rose-500">*</span>
+          <label className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] block mb-1.5">
+            Target Gmail account
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {accounts.map((acc) => {
@@ -163,11 +164,14 @@ export const UploadModal: React.FC<UploadModalProps> = ({ onClose }) => {
               return (
                 <div
                   key={acc.localId}
-                  onClick={() => setSelectedAccountId(acc.localId)}
-                  className={`p-2.5 rounded-xl border text-xs cursor-pointer transition flex items-center justify-between ${
+                  onClick={() => {
+                    setSelectedAccountId(acc.localId);
+                    setSelectedFolderId(null);
+                  }}
+                  className={`p-2.5 rounded-lg border text-[12px] cursor-pointer transition-colors flex items-center justify-between ${
                     isSelected
-                      ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/50 ring-1 ring-blue-400'
-                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-850'
+                      ? 'border-[#1E4DD8] bg-[#ECEEF4] dark:bg-[#182236]'
+                      : 'border-[#DCE0EC] dark:border-[#222C42] hover:border-[#d4d4d4] dark:hover:border-[#34343b] bg-[#F5F6FA] dark:bg-[#0B101B]'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
@@ -176,15 +180,15 @@ export const UploadModal: React.FC<UploadModalProps> = ({ onClose }) => {
                       style={{ backgroundColor: acc.color }}
                     />
                     <div className="truncate">
-                      <div className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                      <div className="font-medium text-[#16181D] dark:text-[#EEF0F4] truncate">
                         {acc.badgeLabel}
                       </div>
-                      <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                      <div className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] truncate">
                         {acc.displayEmail}
                       </div>
                     </div>
                   </div>
-                  {isSelected && <Check className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />}
+                  {isSelected && <Check className="w-4 h-4 stroke-[1.5] text-[#1E4DD8] dark:text-[#5B8DEF] shrink-0" />}
                 </div>
               );
             })}
@@ -192,9 +196,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({ onClose }) => {
 
           {/* Account Storage Gauge */}
           {selectedAccount && quota && (
-            <div className="mt-2 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between px-1">
-              <span>Remaining storage in {selectedAccount.badgeLabel}:</span>
-              <span className="font-semibold text-slate-700 dark:text-slate-200">
+            <div className="mt-2 text-[12px] text-[#5A606D] dark:text-[#9DA7BB] flex items-center justify-between px-1">
+              <span>Remaining in {selectedAccount.badgeLabel}</span>
+              <span className="font-mono tabular-nums font-medium text-[#16181D] dark:text-[#EEF0F4]">
                 {isUnlimited ? 'Unlimited' : `${humanReadableBytes(freeBytes)} free of ${humanReadableBytes(quota.limitBytes)}`}
               </span>
             </div>
@@ -203,18 +207,18 @@ export const UploadModal: React.FC<UploadModalProps> = ({ onClose }) => {
 
         {/* 2. Destination Folder */}
         <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-            2. Destination Folder in Account
+          <label className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] block mb-1.5">
+            Destination folder
           </label>
           <select
             value={selectedFolderId || ''}
             onChange={(e) => setSelectedFolderId(e.target.value || null)}
-            className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-blue-500"
+            className="w-full bg-[#F5F6FA] dark:bg-[#0B101B] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg px-3 py-2 text-[13px] text-[#16181D] dark:text-[#EEF0F4] outline-none focus:border-[#1E4DD8]"
           >
-            <option value="">Root Folder</option>
+            <option value="">My Drive (Root)</option>
             {accountFolders.map((f) => (
               <option key={f.ref.fileId} value={f.ref.fileId}>
-                📁 {f.name}
+                {f.name}
               </option>
             ))}
           </select>
@@ -222,33 +226,33 @@ export const UploadModal: React.FC<UploadModalProps> = ({ onClose }) => {
 
         {/* 3. Drag and Drop Zone */}
         <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-            3. Choose File to Upload
+          <label className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] block mb-1.5">
+            File to upload
           </label>
           <div
             onDragEnter={handleDrag}
             onDragLeave={handleDrag}
             onDragOver={handleDrag}
             onDrop={handleDrop}
-            className={`border-2 border-dashed rounded-2xl p-6 flex flex-col items-center justify-center text-center transition cursor-pointer ${
+            className={`border border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center transition-colors cursor-pointer ${
               dragActive
-                ? 'border-blue-500 bg-blue-50/50 dark:bg-blue-950/40'
-                : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-slate-50/50 dark:bg-slate-850/50'
+                ? 'border-[#1E4DD8] bg-[#ECEEF4] dark:bg-[#182236]'
+                : 'border-[#d4d4d4] dark:border-[#34343b] hover:border-[#a3a3a3] dark:hover:border-[#52525b] bg-[#F5F6FA] dark:bg-[#0B101B]'
             }`}
           >
-            <UploadCloud className="w-10 h-10 text-blue-600 dark:text-blue-400 mb-2" />
+            <UploadCloud className="w-8 h-8 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB] mb-2" />
             {selectedFile ? (
               <div>
-                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{selectedFile.name}</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {humanReadableBytes(selectedFile.size)} • {selectedFile.type || 'binary'}
+                <p className="text-[13px] font-medium text-[#16181D] dark:text-[#EEF0F4]">{selectedFile.name}</p>
+                <p className="text-[12px] font-mono tabular-nums text-[#5A606D] dark:text-[#9DA7BB]">
+                  {humanReadableBytes(selectedFile.size)} · {selectedFile.type || 'binary'}
                 </p>
               </div>
             ) : (
               <div>
-                <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                  Drag and drop a file here, or{' '}
-                  <label className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
+                <p className="text-[13px] font-medium text-[#16181D] dark:text-[#EEF0F4]">
+                  Drag and drop a file, or{' '}
+                  <label className="text-[#1E4DD8] dark:text-[#5B8DEF] hover:underline cursor-pointer">
                     browse
                     <input
                       type="file"
@@ -257,8 +261,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({ onClose }) => {
                     />
                   </label>
                 </p>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-                  Uploads directly to selected cloud drive via streaming
+                <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1">
+                  Transfers directly to Google Drive
                 </p>
               </div>
             )}
@@ -266,26 +270,26 @@ export const UploadModal: React.FC<UploadModalProps> = ({ onClose }) => {
         </div>
 
         {/* Bottom Actions */}
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DCE0EC] dark:border-[#222C42]">
           <button
             onClick={onClose}
             disabled={isUploading}
-            className="px-4 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition cursor-pointer"
+            className="px-4 py-2 text-[13px] font-medium text-[#5A606D] dark:text-[#9DA7BB] hover:bg-[#ECEEF4] dark:hover:bg-[#1f1f24] rounded-lg transition-colors cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={handleUploadSubmit}
             disabled={!selectedFile || isUploading}
-            className="px-4 py-2 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
+            className="px-4 py-2 text-[13px] font-medium bg-[#16181D] hover:bg-[#2a2a2a] dark:bg-[#EEF0F4] dark:hover:bg-[#d4d4d4] text-[#ffffff] dark:text-[#16181D] rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 cursor-pointer"
           >
             {isUploading ? (
               <>
-                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <span className="w-3.5 h-3.5 border-2 border-current/30 border-t-current rounded-full animate-spin" />
                 <span>Uploading...</span>
               </>
             ) : (
-              <span>Start Upload</span>
+              <span>Upload file</span>
             )}
           </button>
         </div>

@@ -125,13 +125,20 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
     ).rejects.toThrow(/Active OAuth 2\.0 session/i);
   });
 
-  it('issues real provider REST calls for Google Drive, OneDrive, Dropbox, and Box mutations and deletes', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ id: 'remote_99', name: 'Renamed.pdf' }), {
+  it('issues real Google Drive REST calls for mutations, moves with removeParents, and deletes', async () => {
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('?fields=parents')) {
+        return new Response(JSON.stringify({ parents: ['old_parent_folder'] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ id: 'remote_99', name: 'Renamed.pdf' }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
-      })
-    );
+      });
+    });
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 
     const gdrive = makeAccount('GOOGLE_DRIVE', 101);
@@ -149,36 +156,19 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
       expect.objectContaining({ method: 'PATCH' })
     );
 
-    const dropbox = makeAccount('DROPBOX', 102);
-    cloudProviderService.storeTokenForAccount(102, {
-      accessToken: 'tok_dbx',
-      grantedScopes: dropbox.grantedScopes,
+    await cloudProviderService.executeRemoteMutation(gdrive, {
+      operation: 'MOVE',
+      fileId: 'gd_1',
+      targetFolderId: null,
     });
-    await cloudProviderService.deleteRemotePermanently(dropbox, makeFile('DROPBOX', 102, '/docs/a.pdf'));
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.dropboxapi.com/2/files/delete_v2',
-      expect.objectContaining({ method: 'POST' })
+      expect.stringContaining('addParents=root&removeParents=old_parent_folder'),
+      expect.objectContaining({ method: 'PATCH' })
     );
 
-    const onedrive = makeAccount('ONE_DRIVE', 103);
-    cloudProviderService.storeTokenForAccount(103, {
-      accessToken: 'tok_od',
-      grantedScopes: onedrive.grantedScopes,
-    });
-    await cloudProviderService.deleteRemotePermanently(onedrive, makeFile('ONE_DRIVE', 103, 'od_item_1'));
+    await cloudProviderService.deleteRemotePermanently(gdrive, makeFile('GOOGLE_DRIVE', 101, 'gd_1'));
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://graph.microsoft.com/v1.0/me/drive/items/od_item_1',
-      expect.objectContaining({ method: 'DELETE' })
-    );
-
-    const box = makeAccount('BOX', 104);
-    cloudProviderService.storeTokenForAccount(104, {
-      accessToken: 'tok_box',
-      grantedScopes: box.grantedScopes,
-    });
-    await cloudProviderService.deleteRemotePermanently(box, makeFile('BOX', 104, 'box_file_1'));
-    expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.box.com/2.0/files/box_file_1/trash',
+      'https://www.googleapis.com/drive/v3/files/gd_1',
       expect.objectContaining({ method: 'DELETE' })
     );
   });

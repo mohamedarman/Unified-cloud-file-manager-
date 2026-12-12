@@ -42,6 +42,7 @@ export type NavigationTab =
   | 'accounts'
   | 'security'
   | 'security_policies'
+  | 'admin'
   | 'files'
   | 'gallery'
   | 'search'
@@ -130,10 +131,12 @@ interface FileManagerContextType {
     explicitAccessToken?: string
   ) => Promise<AccountRef>;
   disconnectAccount: (accountId: LocalAccountId) => void;
-  reconnectAccount: (accountId: LocalAccountId) => void;
+  reconnectAccount: (accountId: LocalAccountId) => Promise<void>;
+  loadFolderContents: (accountId: LocalAccountId, folderId: string | null) => Promise<void>;
 
   uploadFile: (accountId: LocalAccountId, folderId: string | null, file: File) => Promise<void>;
   downloadFile: (file: CloudFile) => Promise<void>;
+  exportFile: (file: CloudFile, targetMimeType: string, extension: string) => Promise<void>;
   renameFile: (file: CloudFile, newName: string) => void;
   moveFile: (file: CloudFile, targetFolderId: string | null) => void;
   trashFile: (file: CloudFile) => void;
@@ -180,6 +183,12 @@ interface FileManagerContextType {
 
 const FileManagerContext = createContext<FileManagerContextType | undefined>(undefined);
 
+const GMAIL_BADGE_COLORS = ['#1a73e8', '#0f766e', '#d97706', '#be123c', '#0369a1', '#4f46e5'];
+
+function pickAccountColor(localId: number): string {
+  return GMAIL_BADGE_COLORS[(Math.max(1, localId) - 1) % GMAIL_BADGE_COLORS.length];
+}
+
 function safePersistFirestore(fn: () => Promise<void>, label: string): void {
   if (!firebaseAuth.currentUser?.uid) return;
   void fn().catch((err) => {
@@ -216,16 +225,20 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
   const quotasKey = `ucfm_quotas_v2_${userId}`;
   const pendingOpsKey = `ucfm_pending_ops_v2_${userId}`;
   const auditLogsKey = `ucfm_audit_logs_v2_${userId}`;
+  const syncStatusesKey = `ucfm_sync_statuses_v2_${userId}`;
 
   const defaultAccounts: AccountRef[] = [];
   const defaultFiles: CloudFile[] = [];
   const defaultCapabilities: Record<number, ProviderCapabilities> = {};
   const defaultQuotas: Record<number, QuotaUsage> = {};
 
+  const [hydratedUserId, setHydratedUserId] = useState<string>(userId);
   const [accounts, setAccounts] = useState<AccountRef[]>(() =>
-    safeGetItem(accountsKey, defaultAccounts)
+    safeGetItem(accountsKey, defaultAccounts).filter((a) => a.provider === 'GOOGLE_DRIVE')
   );
-  const [files, setFiles] = useState<CloudFile[]>(() => safeGetItem(filesKey, defaultFiles));
+  const [files, setFiles] = useState<CloudFile[]>(() =>
+    safeGetItem(filesKey, defaultFiles).filter((f) => f.ref?.provider === 'GOOGLE_DRIVE')
+  );
   const [capabilities, setCapabilities] = useState<Record<number, ProviderCapabilities>>(() =>
     safeGetItem(capabilitiesKey, defaultCapabilities)
   );
@@ -239,6 +252,9 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>(() =>
     safeGetItem(auditLogsKey, [])
   );
+  const [syncStatuses, setSyncStatuses] = useState<Record<LocalAccountId, ProviderSyncStatus>>(() =>
+    safeGetItem(syncStatusesKey, {})
+  );
   const [offlineCacheStats, setOfflineCacheStats] = useState<OfflineCacheStats>({
     pinnedCount: 0,
     totalBytes: 0,
@@ -247,6 +263,9 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   const transferAbortControllersRef = useRef<Map<string, AbortController>>(new Map());
   const transferSourcesRef = useRef<Map<string, TransferJobSource>>(new Map());
+  const nativeOpIdsRef = useRef<Map<number, number>>(new Map());
+  const accountsRef = useRef<AccountRef[]>(accounts);
+  accountsRef.current = accounts;
   const opAllocatorRef = useRef<() => number>(
     createMonotonicIdAllocator(
       pendingOperations.reduce((max, op) => Math.max(max, op.id), 0)
@@ -267,8 +286,13 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
   }, []);
 
   useEffect(() => {
-    const localAccs = safeGetItem(accountsKey, defaultAccounts);
-    const localFiles = safeGetItem(filesKey, defaultFiles);
+    let active = true;
+    const localAccs = safeGetItem(accountsKey, defaultAccounts).filter(
+      (a) => a.provider === 'GOOGLE_DRIVE'
+    );
+    const localFiles = safeGetItem(filesKey, defaultFiles).filter(
+      (f) => f.ref?.provider === 'GOOGLE_DRIVE'
+    );
     const localQuotas = safeGetItem(quotasKey, defaultQuotas);
     const localOps = safeGetItem<PendingOperation[]>(pendingOpsKey, []);
 
@@ -282,41 +306,51 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     setQuotas(localQuotas);
     setPendingOperations(localOps);
     setAuditLogs(safeGetItem(auditLogsKey, []));
+    setSyncStatuses(safeGetItem(syncStatusesKey, {}));
     setCurrentFolderId(null);
     setFolderHistory([]);
     setSelectedFileKeys(new Set());
     setInspectedFile(null);
+    setHydratedUserId(userId);
 
     if (userId !== 'guest_user' && firebaseAuth.currentUser?.uid === userId) {
       void (async () => {
         const remote = await databaseService.loadUserWorkspace();
-        if (remote) {
-          if (remote.accounts && remote.accounts.length > 0) setAccounts(remote.accounts);
-          if (remote.files && remote.files.length > 0) setFiles(remote.files);
-          if (remote.quotas && Object.keys(remote.quotas).length > 0) setQuotas(remote.quotas);
-          if (remote.operations && remote.operations.length > 0) {
-            opAllocatorRef.current = createMonotonicIdAllocator(
-              remote.operations.reduce((max, op) => Math.max(max, op.id), 0)
-            );
-            setPendingOperations(remote.operations);
-          }
-          if (remote.auditLogs && remote.auditLogs.length > 0) setAuditLogs(remote.auditLogs);
-          if (!remote.accounts && localAccs.length > 0) {
-            safePersistFirestore(
-              () => databaseService.seedWorkspaceIfEmpty(localAccs, localFiles, localQuotas),
-              'seedWorkspaceIfEmpty'
-            );
-          }
+        if (!active || !remote) return;
+        if (remote.hasRemoteData) {
+          setAccounts(remote.accounts);
+          setFiles(remote.files);
+          setQuotas(remote.quotas);
+          opAllocatorRef.current = createMonotonicIdAllocator(
+            remote.operations.reduce((max, op) => Math.max(max, op.id), 0)
+          );
+          setPendingOperations(remote.operations);
+          setAuditLogs(remote.auditLogs);
+        } else if (localAccs.length > 0) {
+          safePersistFirestore(
+            () => databaseService.seedWorkspaceIfEmpty(localAccs, localFiles, localQuotas),
+            'seedWorkspaceIfEmpty'
+          );
         }
       })();
     }
+    return () => {
+      active = false;
+    };
   }, [userId]);
 
-  const [activeAccountId, setActiveAccountId] = useState<LocalAccountId | 'ALL'>('ALL');
+  const [activeAccountId, setActiveAccountIdState] = useState<LocalAccountId | 'ALL'>('ALL');
   const [activeProvider, setActiveProvider] = useState<ProviderId | 'ALL'>('ALL');
   const [currentTab, setCurrentTab] = useState<NavigationTab>('dashboard');
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [folderHistory, setFolderHistory] = useState<string[]>([]);
+
+  const setActiveAccountId = useCallback((id: LocalAccountId | 'ALL') => {
+    setActiveAccountIdState(id);
+    setCurrentFolderId(null);
+    setFolderHistory([]);
+    setSelectedFileKeys(new Set());
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
@@ -334,46 +368,39 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
   };
 
   useEffect(() => {
+    if (hydratedUserId !== userId) return;
     safeSetItem(accountsKey, accounts);
-  }, [accounts, accountsKey]);
+  }, [accounts, accountsKey, hydratedUserId, userId]);
 
   useEffect(() => {
+    if (hydratedUserId !== userId) return;
     safeSetItem(filesKey, files);
-  }, [files, filesKey]);
+  }, [files, filesKey, hydratedUserId, userId]);
 
   useEffect(() => {
+    if (hydratedUserId !== userId) return;
     safeSetItem(capabilitiesKey, capabilities);
-  }, [capabilities, capabilitiesKey]);
+  }, [capabilities, capabilitiesKey, hydratedUserId, userId]);
 
   useEffect(() => {
+    if (hydratedUserId !== userId) return;
     safeSetItem(quotasKey, quotas);
-  }, [quotas, quotasKey]);
+  }, [quotas, quotasKey, hydratedUserId, userId]);
 
   useEffect(() => {
+    if (hydratedUserId !== userId) return;
     safeSetItem(pendingOpsKey, pendingOperations);
-  }, [pendingOperations, pendingOpsKey]);
+  }, [pendingOperations, pendingOpsKey, hydratedUserId, userId]);
 
   useEffect(() => {
+    if (hydratedUserId !== userId) return;
     safeSetItem(auditLogsKey, auditLogs);
-  }, [auditLogs, auditLogsKey]);
-
-  const [syncStatuses, setSyncStatuses] = useState<Record<LocalAccountId, ProviderSyncStatus>>(
-    () => {
-      const saved = localStorage.getItem('ucfm_sync_statuses_v2');
-      if (saved) {
-        try {
-          return JSON.parse(saved);
-        } catch {
-          // ignore
-        }
-      }
-      return {};
-    }
-  );
+  }, [auditLogs, auditLogsKey, hydratedUserId, userId]);
 
   useEffect(() => {
-    localStorage.setItem('ucfm_sync_statuses_v2', JSON.stringify(syncStatuses));
-  }, [syncStatuses]);
+    if (hydratedUserId !== userId) return;
+    safeSetItem(syncStatusesKey, syncStatuses);
+  }, [syncStatuses, syncStatusesKey, hydratedUserId, userId]);
 
   const addAuditLog = useCallback(
     (
@@ -523,7 +550,10 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         setPendingOperations((prev) =>
           prev.map((item) => (item.id === op.id ? completed : item))
         );
-        offlineCacheService.markNativeOperationState(op.id, 'COMPLETED');
+        offlineCacheService.markNativeOperationState(
+          nativeOpIdsRef.current.get(op.id) ?? op.id,
+          'COMPLETED'
+        );
         safePersistFirestore(() => databaseService.saveOperation(completed), 'saveOperation');
         addAuditLog(
           op.accountId,
@@ -543,7 +573,10 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
           error: msg,
         };
         setPendingOperations((prev) => prev.map((item) => (item.id === op.id ? failed : item)));
-        offlineCacheService.markNativeOperationState(op.id, 'FAILED');
+        offlineCacheService.markNativeOperationState(
+          nativeOpIdsRef.current.get(op.id) ?? op.id,
+          'FAILED'
+        );
         safePersistFirestore(() => databaseService.saveOperation(failed), 'saveOperation');
         addAuditLog(
           op.accountId,
@@ -569,6 +602,41 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     return () => window.removeEventListener('online', handleOnline);
   }, [pendingOperations, executeQueuedRemoteOperation]);
 
+  const loadFolderContents = useCallback(
+    async (accountId: LocalAccountId, folderId: string | null) => {
+      const account = accountsRef.current.find((a) => a.localId === accountId);
+      if (!account || !cloudProviderService.hasLiveToken(accountId)) return;
+      try {
+        const remoteFiles = await cloudProviderService.listRemoteFiles(account, folderId);
+        if (!remoteFiles) return;
+        setFiles((prev) => {
+          const existingMap = new Map(prev.map((f) => [cacheKey(f.ref), f]));
+          const mergedRemote = remoteFiles.map((rf) => {
+            const old = existingMap.get(cacheKey(rf.ref));
+            return old
+              ? {
+                  ...rf,
+                  isOfflineAvailable: old.isOfflineAvailable,
+                  contentDataUrl: old.contentDataUrl,
+                  previewText: old.previewText,
+                }
+              : rf;
+          });
+          const remaining = prev.filter(
+            (f) => !(f.ref.accountId === accountId && f.parentFolderId === folderId)
+          );
+          return [...mergedRemote, ...remaining];
+        });
+        remoteFiles.forEach((f) =>
+          safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
+        );
+      } catch (err) {
+        console.warn('Folder fetch warning:', err);
+      }
+    },
+    []
+  );
+
   // Complete Chrome Custom Tabs / OAuth redirect callback if returning to app
   useEffect(() => {
     const checkCallback = async () => {
@@ -576,6 +644,51 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         const completed = await cloudProviderService.completePendingOAuthCallback();
         if (!completed) return;
         const { account: verified, badgeLabel } = completed;
+        const currentAccounts = accountsRef.current;
+        if (
+          isDuplicateProviderAccount(
+            currentAccounts,
+            verified.provider,
+            verified.displayEmail,
+            verified.providerAccountId
+          )
+        ) {
+          return;
+        }
+        const newId =
+          (currentAccounts.reduce((max, a) => Math.max(max, a.localId), 0) + 1) as LocalAccountId;
+        const providerMeta = PROVIDERS[verified.provider];
+        const newAccount: AccountRef = {
+          localId: newId,
+          provider: verified.provider,
+          providerAccountId: verified.providerAccountId,
+          displayEmail: verified.displayEmail,
+          displayName: verified.displayName,
+          color: pickAccountColor(newId),
+          badgeLabel: badgeLabel || verified.displayEmail.split('@')[0],
+          state: AccountState.CONNECTED,
+          grantedScopes: verified.grantedScopes,
+          lastVerifiedAt: Date.now(),
+        };
+
+        cloudProviderService.storeTokenForAccount(newId, {
+          accessToken: verified.accessToken,
+          refreshToken: verified.refreshToken,
+          expiresAtMillis: verified.expiresAtMillis,
+          grantedScopes: verified.grantedScopes,
+          provider: verified.provider,
+          providerAccountId: verified.providerAccountId,
+          displayEmail: verified.displayEmail,
+        });
+
+        const newQuota: QuotaUsage = {
+          providerId: verified.provider,
+          accountId: newId,
+          usedBytes: verified.quota.usedBytes,
+          limitBytes: verified.quota.limitBytes ?? providerMeta.defaultQuotaBytes,
+          manageUrl: providerMeta.manageUrl,
+        };
+
         setAccounts((prev) => {
           if (
             isDuplicateProviderAccount(
@@ -587,44 +700,44 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
           ) {
             return prev;
           }
-          const newId = (prev.reduce((max, a) => Math.max(max, a.localId), 0) + 1) as LocalAccountId;
-          const providerMeta = PROVIDERS[verified.provider];
-          const newAccount: AccountRef = {
-            localId: newId,
-            provider: verified.provider,
-            providerAccountId: verified.providerAccountId,
-            displayEmail: verified.displayEmail,
-            displayName: verified.displayName,
-            color: providerMeta.brandColor,
-            badgeLabel: badgeLabel || providerMeta.shortName,
-            state: AccountState.CONNECTED,
-            grantedScopes: verified.grantedScopes,
-            lastVerifiedAt: Date.now(),
-          };
-          cloudProviderService.storeTokenForAccount(newId, {
-            accessToken: verified.accessToken,
-            refreshToken: verified.refreshToken,
-            expiresAtMillis: verified.expiresAtMillis,
-            grantedScopes: verified.grantedScopes,
-            provider: verified.provider,
-            providerAccountId: verified.providerAccountId,
-            displayEmail: verified.displayEmail,
-          });
-          const newQuota: QuotaUsage = {
-            providerId: verified.provider,
-            accountId: newId,
-            usedBytes: verified.quota.usedBytes,
-            limitBytes: verified.quota.limitBytes ?? providerMeta.defaultQuotaBytes,
-            manageUrl: providerMeta.manageUrl,
-          };
-          setCapabilities((cPrev) => ({
-            ...cPrev,
-            [newId]: buildCapabilitiesForProvider(verified.provider, verified.grantedScopes),
-          }));
-          setQuotas((qPrev) => ({ ...qPrev, [newId]: newQuota }));
-          safePersistFirestore(() => databaseService.saveAccount(newAccount, newQuota), 'saveAccount');
           return [...prev, newAccount];
         });
+        setCapabilities((cPrev) => ({
+          ...cPrev,
+          [newId]: buildCapabilitiesForProvider(verified.provider, verified.grantedScopes),
+        }));
+        setQuotas((qPrev) => ({ ...qPrev, [newId]: newQuota }));
+        safePersistFirestore(() => databaseService.saveAccount(newAccount, newQuota), 'saveAccount');
+
+        const remoteFiles = await cloudProviderService.listRemoteFiles(newAccount, null);
+        if (remoteFiles) {
+          setFiles((prev) => [
+            ...remoteFiles,
+            ...prev.filter((f) => f.ref.accountId !== newId),
+          ]);
+          remoteFiles.forEach((f) =>
+            safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
+          );
+        }
+        setSyncStatuses((prev) => ({
+          ...prev,
+          [newId]: {
+            provider: verified.provider,
+            accountId: newId,
+            status: 'synced',
+            lastSyncedAt: Date.now(),
+            latencyMs: 1,
+            itemsSynced: remoteFiles?.length ?? 0,
+            autoSyncIntervalMinutes: 5,
+          },
+        }));
+        addAuditLog(
+          newId,
+          'ACCOUNT_CONNECTED',
+          `Live OAuth 2.0 verification succeeded for Google Drive (${Redactor.maskEmail(
+            verified.displayEmail
+          )}).`
+        );
       } catch (err) {
         console.warn('Pending OAuth callback handling warning:', err);
       }
@@ -634,12 +747,22 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     const onFocus = () => void checkCallback();
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, []);
+  }, [addAuditLog]);
 
   const navigateToFolder = (folderId: string | null) => {
     setFolderHistory((prev) => [...prev, currentFolderId ?? '__ROOT__']);
     setCurrentFolderId(folderId);
     setSelectedFileKeys(new Set());
+    if (folderId) {
+      const targetFolder = files.find((f) => f.isFolder && f.ref.fileId === folderId);
+      const targetAccountId =
+        targetFolder?.ref.accountId ?? (activeAccountId !== 'ALL' ? activeAccountId : null);
+      if (targetAccountId) {
+        void loadFolderContents(targetAccountId, folderId);
+      }
+    } else if (activeAccountId !== 'ALL') {
+      void loadFolderContents(activeAccountId, null);
+    }
   };
 
   const navigateBack = () => {
@@ -713,8 +836,8 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         verifiedAccount?.providerAccountId || createEntityId(`${provider.toLowerCase()}_acct`),
       displayEmail: resolvedEmail,
       displayName: verifiedAccount?.displayName || displayName || resolvedEmail.split('@')[0],
-      color: providerMeta.brandColor,
-      badgeLabel: badgeLabel || providerMeta.shortName,
+      color: pickAccountColor(newId),
+      badgeLabel: badgeLabel || resolvedEmail.split('@')[0],
       state: AccountState.CONNECTED,
       grantedScopes: verifiedAccount?.grantedScopes || scopes,
       lastVerifiedAt: Date.now(),
@@ -809,8 +932,8 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       providerAccountId: verified.providerAccountId,
       displayEmail: verified.displayEmail,
       displayName: verified.displayName,
-      color: providerMeta.brandColor,
-      badgeLabel: badgeLabel || providerMeta.shortName,
+      color: pickAccountColor(newId),
+      badgeLabel: badgeLabel || verified.displayEmail.split('@')[0],
       state: AccountState.CONNECTED,
       grantedScopes: verified.grantedScopes,
       lastVerifiedAt: Date.now(),
@@ -935,19 +1058,42 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     }
   };
 
-  const reconnectAccount = (accountId: LocalAccountId) => {
+  const reconnectAccount = async (accountId: LocalAccountId): Promise<void> => {
     const account = accounts.find((a) => a.localId === accountId);
     if (!account) return;
+    if (!cloudProviderService.hasLiveToken(accountId)) {
+      const refreshed = await cloudProviderService.refreshAccountToken(account);
+      if (!refreshed) {
+        setAccounts((prev) =>
+          prev.map((a) =>
+            a.localId === accountId ? { ...a, state: AccountState.REAUTH_REQUIRED } : a
+          )
+        );
+        throw new Error(
+          `OAuth session for ${account.displayEmail} has expired. Remove and re-connect this Gmail account to sign in again.`
+        );
+      }
+    }
+    const verifiedQuota = await cloudProviderService.fetchLiveQuota(account);
+    if (!verifiedQuota) {
+      setAccounts((prev) =>
+        prev.map((a) =>
+          a.localId === accountId ? { ...a, state: AccountState.REAUTH_REQUIRED } : a
+        )
+      );
+      throw new Error(`Could not verify Google Drive credentials for ${account.displayEmail}.`);
+    }
+    setQuotas((prev) => ({ ...prev, [accountId]: verifiedQuota }));
     setAccounts((prev) =>
       prev.map((a) => {
         if (a.localId !== accountId) return a;
         const updated = { ...a, state: AccountState.CONNECTED, lastVerifiedAt: Date.now() };
-        safePersistFirestore(() => databaseService.saveAccount(updated), 'saveAccount');
+        safePersistFirestore(() => databaseService.saveAccount(updated, verifiedQuota), 'saveAccount');
         return updated;
       })
     );
-    void syncAccount(accountId);
-    addAuditLog(accountId, 'ACCOUNT_REAUTH', `Reauthorization verified. State: CONNECTED.`);
+    await syncAccount(accountId);
+    addAuditLog(accountId, 'ACCOUNT_REAUTH', `Reauthorization verified via live Drive call. State: CONNECTED.`);
   };
 
   const executeUploadTransfer = async (
@@ -1203,7 +1349,11 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     await executeUploadTransfer(transferId, opId, account, folderId, file, fileRef);
   };
 
-  const downloadFile = async (file: CloudFile): Promise<void> => {
+  const downloadFileWithOptionalExport = async (
+    file: CloudFile,
+    exportMimeType?: string,
+    exportExtension?: string
+  ): Promise<void> => {
     const account = accounts.find((a) => a.localId === file.ref.accountId);
     const transferId = createEntityId('xfer_down');
     const controller = new AbortController();
@@ -1215,11 +1365,13 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       cloudFile: file,
     });
 
+    const outputName = exportExtension ? `${file.name}.${exportExtension}` : file.name;
+    const outputMime = exportMimeType || file.mimeType || 'application/octet-stream';
     const totalBytes = file.sizeBytes ?? 0;
     const transferItem: TransferItem = {
       id: transferId,
       ref: file.ref,
-      fileName: file.name,
+      fileName: outputName,
       direction: 'DOWNLOAD',
       bytesTransferred: 0,
       totalBytes,
@@ -1244,9 +1396,9 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
     try {
       let blob: Blob;
-      const pinnedBytes = await offlineCacheService.getPinnedBytes(file.ref);
+      const pinnedBytes = !exportMimeType ? await offlineCacheService.getPinnedBytes(file.ref) : null;
       if (pinnedBytes) {
-        blob = new Blob([pinnedBytes], { type: file.mimeType || 'application/octet-stream' });
+        blob = new Blob([pinnedBytes], { type: outputMime });
         setTransfers((prev) =>
           prev.map((t) =>
             t.id === transferId
@@ -1281,7 +1433,8 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
                   : t
               )
             );
-          }
+          },
+          exportMimeType
         );
       }
 
@@ -1299,15 +1452,15 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       );
 
       const savedNatively = await offlineCacheService.saveBlobToDownloads(
-        file.name,
-        file.mimeType,
+        outputName,
+        outputMime,
         blob
       );
       if (!savedNatively) {
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = file.name;
+        a.download = outputName;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1316,8 +1469,8 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
       addAuditLog(
         file.ref.accountId,
-        'DOWNLOAD_COMPLETED',
-        `Downloaded ${file.name} (${blob.size} bytes).`,
+        exportMimeType ? 'EXPORT_COMPLETED' : 'DOWNLOAD_COMPLETED',
+        `${exportMimeType ? 'Exported' : 'Downloaded'} ${outputName} (${blob.size} bytes).`,
         file.ref.fileId
       );
     } catch (err: unknown) {
@@ -1332,8 +1485,8 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       );
       addAuditLog(
         file.ref.accountId,
-        'DOWNLOAD_FAILED',
-        `Download failed for ${file.name}: ${errMsg}`,
+        exportMimeType ? 'EXPORT_FAILED' : 'DOWNLOAD_FAILED',
+        `Transfer failed for ${outputName}: ${errMsg}`,
         file.ref.fileId,
         'ERROR'
       );
@@ -1344,6 +1497,15 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       refreshQuotaSnapshot();
     }
   };
+
+  const downloadFile = async (file: CloudFile): Promise<void> =>
+    downloadFileWithOptionalExport(file);
+
+  const exportFile = async (
+    file: CloudFile,
+    targetMimeType: string,
+    extension: string
+  ): Promise<void> => downloadFileWithOptionalExport(file, targetMimeType, extension);
 
   const dispatchMutationOperation = (
     account: AccountRef | undefined,
@@ -1377,14 +1539,18 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     };
 
     setPendingOperations((prev) => [initialOp, ...prev]);
+    let nativeOpId: number | null = null;
     if (account) {
-      offlineCacheService.enqueueNativeOperation(
+      nativeOpId = offlineCacheService.enqueueNativeOperation(
         account.localId,
         account.provider,
         operation,
         fileId,
         payload
       );
+      if (nativeOpId !== null && nativeOpId > 0) {
+        nativeOpIdsRef.current.set(opId, nativeOpId);
+      }
     }
     safePersistFirestore(() => databaseService.saveOperation(initialOp), 'saveOperation');
 
@@ -1397,7 +1563,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         await remoteCall();
         const completed: PendingOperation = { ...initialOp, state: 'COMPLETED' };
         setPendingOperations((prev) => prev.map((o) => (o.id === opId ? completed : o)));
-        offlineCacheService.markNativeOperationState(opId, 'COMPLETED');
+        offlineCacheService.markNativeOperationState(nativeOpId ?? opId, 'COMPLETED');
         safePersistFirestore(() => databaseService.saveOperation(completed), 'saveOperation');
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : `${operation} failed remotely`;
@@ -1408,7 +1574,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
           error: msg,
         };
         setPendingOperations((prev) => prev.map((o) => (o.id === opId ? failed : o)));
-        offlineCacheService.markNativeOperationState(opId, 'FAILED');
+        offlineCacheService.markNativeOperationState(nativeOpId ?? opId, 'FAILED');
         safePersistFirestore(() => databaseService.saveOperation(failed), 'saveOperation');
         addAuditLog(account.localId, `${operation}_FAILED`, msg, fileId || undefined, 'ERROR');
       }
@@ -1489,6 +1655,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
             operation: 'MOVE',
             fileId: file.ref.fileId,
             targetFolderId,
+            previousParentId: file.parentFolderId,
             name: file.name,
           });
         }
@@ -1856,6 +2023,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
           setFiles((prev) =>
             prev.map((f) => (f.ref.fileId === folderId ? updatedRemoteFolder : f))
           );
+          safePersistFirestore(() => databaseService.removeFile(newFolder), 'removeTempFolder');
           safePersistFirestore(() => databaseService.saveFile(updatedRemoteFolder), 'saveFile');
         }
       }
@@ -1872,10 +2040,19 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
     void (async () => {
       try {
-        const remoteFiles = await cloudProviderService.listRemoteFiles(account, null);
+        let parentToCheck: string | null = null;
+        if (target.payload) {
+          try {
+            const p = JSON.parse(target.payload) as { targetFolderId?: string | null; folderId?: string | null };
+            parentToCheck = p.targetFolderId ?? p.folderId ?? null;
+          } catch {
+            parentToCheck = null;
+          }
+        }
+        const remoteFiles = await cloudProviderService.listRemoteFiles(account, parentToCheck);
         const confirmed =
           Boolean(target.fileId) &&
-          Boolean(remoteFiles?.some((f) => f.ref.fileId === target.fileId || f.name === target.fileName));
+          Boolean(remoteFiles?.some((f) => f.ref.fileId === target.fileId));
         if (confirmed) {
           const resolved: PendingOperation = {
             ...target,
@@ -1884,15 +2061,16 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
             error: undefined,
           };
           setPendingOperations((prev) => prev.map((op) => (op.id === id ? resolved : op)));
-          offlineCacheService.markNativeOperationState(id, 'COMPLETED');
+          offlineCacheService.markNativeOperationState(nativeOpIdsRef.current.get(id) ?? id, 'COMPLETED');
+          safePersistFirestore(() => databaseService.saveOperation(resolved), 'saveOperation');
         } else {
           await executeQueuedRemoteOperation(target);
         }
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Reconciliation check failed.';
-        setPendingOperations((prev) =>
-          prev.map((op) => (op.id === id ? { ...op, state: 'FAILED', error: msg } : op))
-        );
+        const failed: PendingOperation = { ...target, state: 'FAILED', error: msg };
+        setPendingOperations((prev) => prev.map((op) => (op.id === id ? failed : op)));
+        safePersistFirestore(() => databaseService.saveOperation(failed), 'saveOperation');
       }
     })();
   };
@@ -1998,6 +2176,9 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
   };
 
   const resetAllData = () => {
+    accounts.forEach((acc) => {
+      void cloudProviderService.revokeAccountToken(acc);
+    });
     try {
       localStorage.removeItem(accountsKey);
       localStorage.removeItem(filesKey);
@@ -2005,10 +2186,12 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       localStorage.removeItem(quotasKey);
       localStorage.removeItem(pendingOpsKey);
       localStorage.removeItem(auditLogsKey);
+      localStorage.removeItem(syncStatusesKey);
     } catch (e) {
       console.warn('Failed to clear scoped storage on reset:', e);
     }
     void offlineCacheService.clearAll().then(() => refreshOfflineStats());
+    safePersistFirestore(() => databaseService.wipeUserWorkspace(), 'wipeUserWorkspace');
     setAccounts(defaultAccounts);
     setFiles(defaultFiles);
     setCapabilities(defaultCapabilities);
@@ -2016,6 +2199,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     setPendingOperations([]);
     setTransfers([]);
     setAuditLogs([]);
+    setSyncStatuses({});
     setCurrentFolderId(null);
     setFolderHistory([]);
     setSelectedFileKeys(new Set());
@@ -2041,24 +2225,74 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     }));
 
     try {
-      const { latencyMs, files: remoteFiles, quota: liveQuota } =
-        await cloudProviderService.syncAccountDelta(account);
+      const {
+        latencyMs,
+        files: remoteRootFiles,
+        changedFiles,
+        removedFileIds,
+        isIncrementalDelta,
+        quota: liveQuota,
+      } = await cloudProviderService.syncAccountDelta(account);
 
-      if (remoteFiles && remoteFiles.length > 0) {
-        setFiles((prev) => [
-          ...remoteFiles,
-          ...prev.filter((f) => f.ref.accountId !== accountId),
-        ]);
+      let syncedItemsCount = 0;
+
+      if (isIncrementalDelta) {
+        const removedSet = new Set(removedFileIds);
+        const changedMap = new Map(changedFiles.map((f) => [f.ref.fileId, f]));
+        setFiles((prev) => {
+          const retained = prev.filter(
+            (f) => !(f.ref.accountId === accountId && removedSet.has(f.ref.fileId))
+          );
+          const updated = retained.map((f) => {
+            if (f.ref.accountId !== accountId) return f;
+            const replacement = changedMap.get(f.ref.fileId);
+            if (!replacement) return f;
+            changedMap.delete(f.ref.fileId);
+            return {
+              ...replacement,
+              isOfflineAvailable: f.isOfflineAvailable,
+              contentDataUrl: f.contentDataUrl,
+              previewText: f.previewText,
+            };
+          });
+          const appended = Array.from(changedMap.values());
+          const next = [...appended, ...updated];
+          syncedItemsCount = next.filter((f) => f.ref.accountId === accountId && !f.isTrashed).length;
+          return next;
+        });
+        changedFiles.forEach((f) =>
+          safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
+        );
+      } else if (remoteRootFiles !== null) {
+        setFiles((prev) => {
+          const existingMap = new Map(prev.map((f) => [cacheKey(f.ref), f]));
+          const mergedRoot = remoteRootFiles.map((rf) => {
+            const old = existingMap.get(cacheKey(rf.ref));
+            return old
+              ? {
+                  ...rf,
+                  isOfflineAvailable: old.isOfflineAvailable,
+                  contentDataUrl: old.contentDataUrl,
+                  previewText: old.previewText,
+                }
+              : rf;
+          });
+          const preservedSubfolderAndOther = prev.filter(
+            (f) => !(f.ref.accountId === accountId && f.parentFolderId === null)
+          );
+          const next = [...mergedRoot, ...preservedSubfolderAndOther];
+          syncedItemsCount = next.filter((f) => f.ref.accountId === accountId && !f.isTrashed).length;
+          return next;
+        });
+        remoteRootFiles.forEach((f) =>
+          safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
+        );
       }
 
       if (liveQuota) {
         setQuotas((prev) => ({ ...prev, [accountId]: liveQuota }));
         safePersistFirestore(() => databaseService.saveQuota(liveQuota), 'saveQuota');
       }
-
-      const accFilesCount =
-        remoteFiles?.length ??
-        files.filter((f) => f.ref.accountId === accountId && !f.isTrashed).length;
 
       setSyncStatuses((prev) => ({
         ...prev,
@@ -2068,7 +2302,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
           status: 'synced',
           lastSyncedAt: Date.now(),
           latencyMs,
-          itemsSynced: accFilesCount,
+          itemsSynced: syncedItemsCount,
           autoSyncIntervalMinutes: prev[accountId]?.autoSyncIntervalMinutes || 5,
           errorMessage: undefined,
         },
@@ -2077,7 +2311,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       addAuditLog(
         accountId,
         'BACKGROUND_SYNC_SUCCESS',
-        `Synchronized delta state (${latencyMs}ms elapsed, ${accFilesCount} items verified)`
+        `Synchronized Drive delta state (${latencyMs}ms elapsed, ${syncedItemsCount} items verified)`
       );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Sync failed';
@@ -2138,8 +2372,10 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         connectAccountWithOAuth,
         disconnectAccount,
         reconnectAccount,
+        loadFolderContents,
         uploadFile,
         downloadFile,
+        exportFile,
         renameFile,
         moveFile,
         trashFile,

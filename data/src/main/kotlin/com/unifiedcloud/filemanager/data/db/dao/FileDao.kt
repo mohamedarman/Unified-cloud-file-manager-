@@ -47,7 +47,7 @@ interface FileDao {
     @Query(
         "SELECT * FROM file_metadata " +
             "WHERE account_id = :accountId " +
-            "AND parent_file_id = :parentFileId " +
+            "AND parent_file_id IS :parentFileId " +
             "AND trashed = 0 " +
             "ORDER BY is_folder DESC, modified_at DESC, name COLLATE NOCASE ASC",
     )

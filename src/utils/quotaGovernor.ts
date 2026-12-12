@@ -53,6 +53,33 @@ export class QuotaGovernor {
     return { granted: true };
   }
 
+  private tryAcquireForQueue(accountId: LocalAccountId): AdmissionResult {
+    const now = Date.now();
+    if (now - this.windowStart >= this.requestWindowMillis) {
+      this.windowStart = now;
+      this.consumedInWindow = 0;
+    }
+
+    const currentForAccount = this.inFlightByAccount.get(accountId) || 0;
+    if (currentForAccount >= this.perAccountLimit) {
+      return { granted: false, reason: 'PER_ACCOUNT_LIMIT' };
+    }
+
+    if (this.inFlightTotal >= this.globalLimit) {
+      return { granted: false, reason: 'GLOBAL_LIMIT' };
+    }
+
+    if (this.consumedInWindow >= this.requestsPerWindow) {
+      return { granted: false, reason: 'RATE_BUDGET_EXHAUSTED' };
+    }
+
+    this.consumedInWindow++;
+    this.inFlightByAccount.set(accountId, currentForAccount + 1);
+    this.inFlightTotal++;
+
+    return { granted: true };
+  }
+
   /**
    * Queues the caller in FIFO order until a concurrency slot opens for `accountId`
    * or `maxWaitMillis` elapses, preventing multi-file uploads from failing immediately.
@@ -61,7 +88,7 @@ export class QuotaGovernor {
     accountId: LocalAccountId,
     maxWaitMillis = 30_000
   ): Promise<AdmissionResult> {
-    let decision = this.tryAcquire(accountId);
+    let decision = this.tryAcquireForQueue(accountId);
     if (decision.granted || decision.reason === 'RATE_BUDGET_EXHAUSTED') {
       return decision;
     }
@@ -84,7 +111,7 @@ export class QuotaGovernor {
         };
         this.waiters.push(wake);
       });
-      decision = this.tryAcquire(accountId);
+      decision = this.tryAcquireForQueue(accountId);
       if (!decision.granted && decision.reason === 'RATE_BUDGET_EXHAUSTED') {
         return decision;
       }
