@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var fileChooserLauncher: ActivityResultLauncher<Intent>
     private lateinit var notificationPermissionLauncher: ActivityResultLauncher<String>
     private lateinit var nativeBridge: NativeCloudBridge
+    private var activeWebView: WebView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -104,6 +105,7 @@ class MainActivity : ComponentActivity() {
                     AppWebView(
                         nativeBridge = nativeBridge,
                         onLaunchFileChooser = ::launchSystemFileChooser,
+                        onWebViewAttached = { activeWebView = it },
                     )
                 }
             }
@@ -120,6 +122,12 @@ class MainActivity : ComponentActivity() {
         val data = incoming?.data ?: return
         if (data.scheme == OAUTH_REDIRECT_SCHEME && data.host == OAUTH_REDIRECT_HOST) {
             nativeBridge.recordOAuthRedirect(data)
+            activeWebView?.post {
+                activeWebView?.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('drivehub-oauth-callback'));",
+                    null,
+                )
+            }
         }
     }
 
@@ -215,6 +223,7 @@ private data class WebViewCallbacks(
 fun AppWebView(
     nativeBridge: NativeCloudBridge,
     onLaunchFileChooser: (ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams?) -> Boolean,
+    onWebViewAttached: (WebView) -> Unit = {},
 ) {
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
@@ -253,7 +262,10 @@ fun AppWebView(
                     },
                     onLaunchFileChooser = onLaunchFileChooser,
                 ),
-            onWebViewCreated = { webViewInstance = it },
+            onWebViewCreated = { webView ->
+                webViewInstance = webView
+                onWebViewAttached(webView)
+            },
         )
 
         if (isLoading && loadError == null) {

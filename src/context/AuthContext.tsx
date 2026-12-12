@@ -7,6 +7,7 @@ import {
 import {
   signInWithPopup,
   signInWithRedirect,
+  signInWithCredential,
   getRedirectResult,
   GoogleAuthProvider,
   signInWithEmailAndPassword,
@@ -18,6 +19,10 @@ import {
   User,
 } from 'firebase/auth';
 import { authService, AuthUser, AuthSession, isVerifiedAdmin } from '../services/authService';
+import {
+  cloudProviderService,
+  OAuthPendingExternalFlowError,
+} from '../services/cloudProviderService';
 import { databaseService } from '../services/databaseService';
 
 export type { AuthUser, AuthSession };
@@ -123,6 +128,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         console.warn('Redirect sign-in check warning:', err);
       });
 
+    const completeNativePkceLogin = async () => {
+      try {
+        const pending = await cloudProviderService.completePendingFirebaseGoogleLogin();
+        if (!isMounted || !pending?.idToken) return;
+        const credential = GoogleAuthProvider.credential(pending.idToken);
+        await signInWithCredential(firebaseAuth, credential);
+      } catch (err: unknown) {
+        if (isMounted) {
+          setSessionError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+        }
+      }
+    };
+    void completeNativePkceLogin();
+    const onOAuthEvent = () => void completeNativePkceLogin();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void completeNativePkceLogin();
+      }
+    };
+    window.addEventListener('drivehub-oauth-callback', onOAuthEvent);
+    window.addEventListener('focus', onOAuthEvent);
+    document.addEventListener('visibilitychange', onVisibility);
+
     const unsubscribeFirebase = onAuthStateChanged(firebaseAuth, async (fbUser: User | null) => {
       if (!isMounted) return;
       try {
@@ -175,6 +203,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     return () => {
       isMounted = false;
+      window.removeEventListener('drivehub-oauth-callback', onOAuthEvent);
+      window.removeEventListener('focus', onOAuthEvent);
+      document.removeEventListener('visibilitychange', onVisibility);
       unsubscribeFirebase();
     };
   }, [refreshAvailableUsers]);
@@ -193,8 +224,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         window.location.hostname === 'appassets.androidplatform.net';
 
       if (isEmbeddedAssetWebView) {
+        if (cloudProviderService.canUseNativeGoogleLoginPkce()) {
+          await cloudProviderService.startNativeFirebaseGoogleLoginPkce();
+          return;
+        }
         throw new Error(
-          'Google OAuth browser popups are blocked inside embedded Android WebView (RFC 8252). Please sign in using Email & Password below.'
+          'Google OAuth on Android APK uses Chrome Custom Tabs + PKCE, which requires GOOGLE_OAUTH_CLIENT_ID configured in the APK build. Sign in with Email & Password below or configure the Android OAuth client ID.'
         );
       }
 
@@ -243,6 +278,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         console.warn('Profile sync warning:', err);
       });
     } catch (err: unknown) {
+      if (err instanceof OAuthPendingExternalFlowError) {
+        return;
+      }
       const code = (err as { code?: string })?.code || '';
       let msg = err instanceof Error ? err.message : 'Google Sign-In failed.';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
@@ -423,6 +461,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     } finally {
       try {
         sessionStorage.removeItem('ucfm_pkce_state_v1');
+        sessionStorage.removeItem('ucfm_firebase_login_pkce_v1');
       } catch {
         // ignore
       }

@@ -172,4 +172,75 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
       expect.objectContaining({ method: 'DELETE' })
     );
   });
+
+  it('uses minimal openid/email/profile scopes for native Android PKCE Firebase login and completes callback safely', async () => {
+    const win = globalThis.window as unknown as { UnifiedCloudBridge?: Record<string, unknown> };
+    const prevBridge = win.UnifiedCloudBridge;
+    const launchedUrls: string[] = [];
+
+    try {
+      let pendingCallbackUrl = '';
+      win.UnifiedCloudBridge = {
+        getBridgeCapabilitiesJson: () =>
+          JSON.stringify({
+            googleClientIdConfigured: true,
+            googleClientId: '6429930544-androidtest.apps.googleusercontent.com',
+            oauthRedirectUri: 'com.unifiedcloud.filemanager://oauth2redirect',
+          }),
+        startExternalOAuthFlow: (url: string) => {
+          launchedUrls.push(url);
+          return true;
+        },
+        consumePendingOAuthCallbackJson: () =>
+          JSON.stringify(
+            pendingCallbackUrl
+              ? { hasCallback: true, callbackUrl: pendingCallbackUrl }
+              : { hasCallback: false }
+          ),
+        exchangeOAuthCodeJson: () =>
+          JSON.stringify({
+            ok: true,
+            accessToken: 'ya29_login_access',
+            idToken: 'eyJhbGciOiJSUzI1NiJ9.mock_id_token.sig',
+            expiresInSeconds: 3600,
+          }),
+      };
+
+      expect(cloudProviderService.canUseNativeGoogleLoginPkce()).toBe(true);
+
+      await expect(cloudProviderService.startNativeFirebaseGoogleLoginPkce()).rejects.toThrow(
+        /Chrome Custom Tabs opened/i
+      );
+
+      expect(launchedUrls).toHaveLength(1);
+      const authUrl = new URL(launchedUrls[0]);
+      expect(authUrl.searchParams.get('client_id')).toBe(
+        '6429930544-androidtest.apps.googleusercontent.com'
+      );
+      expect(authUrl.searchParams.get('redirect_uri')).toBe(
+        'com.unifiedcloud.filemanager://oauth2redirect'
+      );
+      const scopeParam = authUrl.searchParams.get('scope') || '';
+      expect(scopeParam).toContain('openid');
+      expect(scopeParam).toContain('email');
+      expect(scopeParam).toContain('profile');
+      expect(scopeParam).not.toContain('drive');
+
+      const state = authUrl.searchParams.get('state') || '';
+      expect(state.length).toBeGreaterThan(8);
+
+      // Drive callback handler must not consume a Firebase login callback
+      pendingCallbackUrl = `com.unifiedcloud.filemanager://oauth2redirect?code=auth_code_1&state=${encodeURIComponent(
+        state
+      )}`;
+      await expect(cloudProviderService.completePendingOAuthCallback()).resolves.toBeNull();
+
+      // Valid Firebase PKCE completion extracts idToken and clears state
+      const completed = await cloudProviderService.completePendingFirebaseGoogleLogin();
+      expect(completed).toEqual({ idToken: 'eyJhbGciOiJSUzI1NiJ9.mock_id_token.sig' });
+      expect(sessionStorage.getItem('ucfm_firebase_login_pkce_v1')).toBeNull();
+    } finally {
+      win.UnifiedCloudBridge = prevBridge;
+    }
+  });
 });

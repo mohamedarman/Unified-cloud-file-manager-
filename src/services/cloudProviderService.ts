@@ -65,6 +65,7 @@ export class OAuthPendingExternalFlowError extends Error {
 const TOKEN_STORAGE_PREFIX = 'ucfm_oauth_token_v2_';
 const DELTA_TOKEN_PREFIX = 'ucfm_delta_cursor_v2_';
 const PKCE_STATE_KEY = 'ucfm_pkce_state_v1';
+const FIREBASE_LOGIN_PKCE_STATE_KEY = 'ucfm_firebase_login_pkce_v1';
 const ANDROID_OAUTH_REDIRECT_URI = 'com.unifiedcloud.filemanager://oauth2redirect';
 
 /**
@@ -485,14 +486,68 @@ class CloudProviderService {
   }
 
   /**
-   * Consumes an OAuth 2.0 authorization code callback returned from Chrome Custom Tabs or
-   * browser redirect, validates the PKCE state, exchanges code -> token, and verifies the live account.
+   * Checks if native Chrome Custom Tabs PKCE Google Sign-In is configured on Android.
    */
-  public async completePendingOAuthCallback(): Promise<{
-    account: VerifiedProviderAccount;
-    badgeLabel: string;
-  } | null> {
-    if (typeof window === 'undefined') return null;
+  public canUseNativeGoogleLoginPkce(): boolean {
+    if (typeof window === 'undefined' || !window.UnifiedCloudBridge?.startExternalOAuthFlow) {
+      return false;
+    }
+    return Boolean(getConfiguredClientId());
+  }
+
+  /**
+   * Launches Chrome Custom Tabs OAuth 2.0 + PKCE with minimal non-sensitive scopes
+   * (`openid email profile`) to sign into DriveHub Workspace via Firebase Auth on Android.
+   */
+  public async startNativeFirebaseGoogleLoginPkce(): Promise<never> {
+    const clientId = getConfiguredClientId();
+    if (!clientId || typeof window === 'undefined' || !window.UnifiedCloudBridge?.startExternalOAuthFlow) {
+      throw new Error(
+        'Native Android Google Sign-In requires GOOGLE_OAUTH_CLIENT_ID configured in the APK build. Use Email & Password below or configure the Android OAuth client ID.'
+      );
+    }
+
+    const { verifier, challenge } = await generatePkceChallenge();
+    const state = generateSecureUuid();
+    const bridgeCaps = getNativeBridgeCapabilities();
+    const redirectUri =
+      typeof bridgeCaps?.oauthRedirectUri === 'string' && bridgeCaps.oauthRedirectUri
+        ? bridgeCaps.oauthRedirectUri
+        : ANDROID_OAUTH_REDIRECT_URI;
+
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        sessionStorage.setItem(
+          FIREBASE_LOGIN_PKCE_STATE_KEY,
+          JSON.stringify({ verifier, redirectUri, state })
+        );
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    const authUrl = this.buildPkceAuthorizationUrl(
+      clientId,
+      redirectUri,
+      ['openid', 'email', 'profile'],
+      challenge,
+      state
+    );
+    const launched = window.UnifiedCloudBridge.startExternalOAuthFlow(authUrl);
+    if (!launched) {
+      throw new Error('Unable to open Chrome Custom Tabs for Google Sign-In.');
+    }
+    throw new OAuthPendingExternalFlowError(
+      'Chrome Custom Tabs opened for Google Sign-In. Complete sign-in in your browser; DriveHub will finish signing in automatically.'
+    );
+  }
+
+  private consumePendingPkceCallback<T extends { verifier: string; redirectUri: string; state: string }>(
+    storageKey: string
+  ): { code: string; saved: T } | null {
+    if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') return null;
+    const rawState = sessionStorage.getItem(storageKey);
+    if (!rawState) return null;
 
     let callbackUrlString: string | null = null;
     if (window.UnifiedCloudBridge?.consumePendingOAuthCallbackJson) {
@@ -516,40 +571,81 @@ class CloudProviderService {
     const url = new URL(callbackUrlString);
     const oauthError = url.searchParams.get('error');
     if (oauthError) {
-      sessionStorage.removeItem(PKCE_STATE_KEY);
+      sessionStorage.removeItem(storageKey);
       throw new Error(`OAuth consent failed: ${url.searchParams.get('error_description') || oauthError}`);
     }
 
     const code = url.searchParams.get('code');
     if (!code) return null;
 
-    const rawState = sessionStorage.getItem(PKCE_STATE_KEY);
-    if (!rawState) return null;
-    const saved = JSON.parse(rawState) as PendingPkceState;
+    const saved = JSON.parse(rawState) as T;
     const returnedState = url.searchParams.get('state');
     if (returnedState && saved.state && returnedState !== saved.state) {
-      sessionStorage.removeItem(PKCE_STATE_KEY);
+      sessionStorage.removeItem(storageKey);
       throw new Error('OAuth state mismatch rejected for security.');
     }
 
-    sessionStorage.removeItem(PKCE_STATE_KEY);
+    sessionStorage.removeItem(storageKey);
     if (window.location.search.includes('code=')) {
       window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
     }
 
+    return { code, saved };
+  }
+
+  /**
+   * Completes a pending Android Chrome Custom Tabs Firebase Google Sign-In PKCE flow.
+   */
+  public async completePendingFirebaseGoogleLogin(): Promise<{ idToken: string } | null> {
+    const callback = this.consumePendingPkceCallback<{
+      verifier: string;
+      redirectUri: string;
+      state: string;
+    }>(FIREBASE_LOGIN_PKCE_STATE_KEY);
+    if (!callback) return null;
+
     const tokens = await this.exchangeAuthorizationCode(
-      code,
-      saved.verifier,
-      saved.redirectUri
+      callback.code,
+      callback.saved.verifier,
+      callback.saved.redirectUri
     );
-    const verified = await this.verifyLiveAccessToken('GOOGLE_DRIVE', tokens.accessToken, saved.scopes);
+    if (!tokens.idToken) {
+      throw new Error('Google OAuth token exchange did not return an ID token for Firebase login.');
+    }
+    return { idToken: tokens.idToken };
+  }
+
+  /**
+   * Consumes an OAuth 2.0 authorization code callback returned from Chrome Custom Tabs or
+   * browser redirect, validates the PKCE state, exchanges code -> token, and verifies the live account.
+   */
+  public async completePendingOAuthCallback(): Promise<{
+    account: VerifiedProviderAccount;
+    badgeLabel: string;
+  } | null> {
+    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(FIREBASE_LOGIN_PKCE_STATE_KEY)) {
+      return null;
+    }
+    const callback = this.consumePendingPkceCallback<PendingPkceState>(PKCE_STATE_KEY);
+    if (!callback) return null;
+
+    const tokens = await this.exchangeAuthorizationCode(
+      callback.code,
+      callback.saved.verifier,
+      callback.saved.redirectUri
+    );
+    const verified = await this.verifyLiveAccessToken(
+      'GOOGLE_DRIVE',
+      tokens.accessToken,
+      callback.saved.scopes
+    );
     return {
       account: {
         ...verified,
         refreshToken: tokens.refreshToken,
         expiresAtMillis: tokens.expiresAtMillis,
       },
-      badgeLabel: saved.badgeLabel,
+      badgeLabel: callback.saved.badgeLabel,
     };
   }
 
@@ -557,7 +653,7 @@ class CloudProviderService {
     code: string,
     codeVerifier: string,
     redirectUri: string
-  ): Promise<{ accessToken: string; refreshToken?: string; expiresAtMillis?: number }> {
+  ): Promise<{ accessToken: string; idToken?: string; refreshToken?: string; expiresAtMillis?: number }> {
     if (typeof window !== 'undefined' && window.UnifiedCloudBridge?.exchangeOAuthCodeJson) {
       const raw = window.UnifiedCloudBridge.exchangeOAuthCodeJson(
         'GOOGLE_DRIVE',
@@ -567,6 +663,7 @@ class CloudProviderService {
       );
       const parsed = JSON.parse(raw) as {
         accessToken?: string;
+        idToken?: string;
         refreshToken?: string;
         expiresInSeconds?: number;
         expiresIn?: number;
@@ -578,6 +675,7 @@ class CloudProviderService {
       const ttlSeconds = parsed.expiresInSeconds ?? parsed.expiresIn;
       return {
         accessToken: parsed.accessToken,
+        idToken: parsed.idToken || undefined,
         refreshToken: parsed.refreshToken,
         expiresAtMillis: ttlSeconds ? Date.now() + ttlSeconds * 1000 : undefined,
       };
@@ -604,6 +702,7 @@ class CloudProviderService {
     }
     return {
       accessToken: String(data.access_token),
+      idToken: data.id_token ? String(data.id_token) : undefined,
       refreshToken: data.refresh_token ? String(data.refresh_token) : undefined,
       expiresAtMillis: data.expires_in ? Date.now() + Number(data.expires_in) * 1000 : undefined,
     };

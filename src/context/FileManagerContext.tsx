@@ -745,8 +745,19 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
     void checkCallback();
     const onFocus = () => void checkCallback();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void checkCallback();
+      }
+    };
+    window.addEventListener('drivehub-oauth-callback', onFocus);
     window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('drivehub-oauth-callback', onFocus);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [addAuditLog]);
 
   const navigateToFolder = (folderId: string | null) => {

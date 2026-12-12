@@ -24,6 +24,15 @@ jobs:
     name: Build DriveHub Android APK
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      VITE_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN || vars.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID || vars.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET || vars.VITE_FIREBASE_STORAGE_BUCKET }}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID || vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+      VITE_FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID || vars.VITE_FIREBASE_APP_ID }}
+      VITE_FIREBASE_DATABASE_ID: ${{ secrets.FIREBASE_DATABASE_ID || vars.VITE_FIREBASE_DATABASE_ID || '(default)' }}
+      VITE_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID || vars.VITE_GOOGLE_OAUTH_CLIENT_ID }}
 
     steps:
       - name: Checkout repository
@@ -36,16 +45,16 @@ jobs:
           setup-node: 'true'
           node-version: '24'
 
+      - name: Verify Firebase build configuration is provided
+        run: |
+          test -n "${VITE_FIREBASE_PROJECT_ID}" || { echo "::error::VITE_FIREBASE_PROJECT_ID is missing"; exit 1; }
+          test "${VITE_FIREBASE_PROJECT_ID}" != "quaint-rite-rn50x" || { echo "::error::Refusing CostCurve legacy Firebase project ID"; exit 1; }
+          test -n "${VITE_FIREBASE_API_KEY}" || { echo "::error::VITE_FIREBASE_API_KEY is missing"; exit 1; }
+          test -n "${VITE_FIREBASE_AUTH_DOMAIN}" || { echo "::error::VITE_FIREBASE_AUTH_DOMAIN is missing"; exit 1; }
+          test -n "${VITE_FIREBASE_APP_ID}" || { echo "::error::VITE_FIREBASE_APP_ID is missing"; exit 1; }
+          echo "Firebase env present for project: ${VITE_FIREBASE_PROJECT_ID}"
+
       - name: Install dependencies and build web assets
-        env:
-          VITE_FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY || vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN || vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID || vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET || vars.VITE_FIREBASE_STORAGE_BUCKET }}
-          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID || vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
-          VITE_FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID || vars.VITE_FIREBASE_APP_ID }}
-          VITE_FIREBASE_DATABASE_ID: ${{ secrets.FIREBASE_DATABASE_ID || vars.VITE_FIREBASE_DATABASE_ID || '(default)' }}
-          VITE_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID || vars.VITE_GOOGLE_OAUTH_CLIENT_ID }}
         run: |
           npm ci
           npm run lint
@@ -56,18 +65,34 @@ jobs:
           cp -r dist/* app/src/main/assets/
 
       - name: Run Policy and Schema Gates
-        run: ./gradlew :verifyDomainPurity :scanProhibitedPhrasing :scanApkSecrets :verifySourceEncoding :data:kspDebugKotlin -PwarningsAsErrors=true
+        run: ./gradlew :verifyDomainPurity :scanProhibitedPhrasing :scanApkSecrets :verifySourceEncoding :data:kspDebugKotlin -PskipFrontendBuild=true -PwarningsAsErrors=true
 
       - name: Run Unit Tests and Static Analysis
-        run: ./gradlew :domain:test :core:test :cloud:test :data:test :app:testDebugUnitTest lintDebug detekt ktlintCheck -PwarningsAsErrors=true --continue
+        run: ./gradlew :domain:test :core:test :cloud:test :data:test :app:testDebugUnitTest lintDebug detekt ktlintCheck -PskipFrontendBuild=true -PwarningsAsErrors=true --continue
 
       - name: Build Debug APK
         env:
           ORG_GRADLE_PROJECT_GOOGLE_OAUTH_CLIENT_ID: ${{ secrets.GOOGLE_OAUTH_CLIENT_ID || vars.VITE_GOOGLE_OAUTH_CLIENT_ID }}
         run: |
-          ./gradlew :app:assembleDebug -PwarningsAsErrors=true
+          ./gradlew :app:assembleDebug -PskipFrontendBuild=true -PwarningsAsErrors=true
           test -s app/build/outputs/apk/debug/app-debug.apk
           cp app/build/outputs/apk/debug/app-debug.apk drivehub-android-debug.apk
+
+      - name: Verify bundled Firebase configuration inside APK
+        run: |
+          python3 - <<'PY'
+          import os, zipfile
+          apk_path = "drivehub-android-debug.apk"
+          project_id = os.environ["VITE_FIREBASE_PROJECT_ID"]
+          auth_domain = os.environ["VITE_FIREBASE_AUTH_DOMAIN"]
+          with zipfile.ZipFile(apk_path) as zf:
+              js_entries = [n for n in zf.namelist() if n.startswith("assets/assets/index-") and n.endswith(".js")]
+              assert js_entries, "Missing assets/assets/index-*.js in APK"
+              payload = b"".join(zf.read(n) for n in js_entries).decode("utf-8", errors="ignore")
+              assert project_id in payload, f"APK JS bundle missing projectId {project_id}"
+              assert auth_domain in payload, f"APK JS bundle missing authDomain {auth_domain}"
+          print(f"Verified APK assets bundle contains isolated Firebase project: {project_id}")
+          PY
 
       - name: Upload Debug APK Artifact
         if: success()

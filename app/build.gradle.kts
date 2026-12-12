@@ -93,6 +93,14 @@ abstract class BuildFrontendTask : DefaultTask() {
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val webConfigFiles: ConfigurableFileCollection
 
+    @get:InputFile
+    @get:Optional
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val envLocalFile: RegularFileProperty
+
+    @get:Input
+    abstract val viteEnvVars: MapProperty<String, String>
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
@@ -102,6 +110,7 @@ abstract class BuildFrontendTask : DefaultTask() {
         val isWindows = System.getProperty("os.name").lowercase().contains("windows")
         val nodeModules = File(rootDir, "node_modules")
         val lockFile = File(rootDir, "package-lock.json")
+        val resolvedViteEnv = viteEnvVars.get()
 
         if (!nodeModules.exists()) {
             execOperations.exec {
@@ -124,6 +133,7 @@ abstract class BuildFrontendTask : DefaultTask() {
 
         execOperations.exec {
             workingDir = rootDir
+            environment(resolvedViteEnv)
             if (isWindows) {
                 commandLine("cmd", "/c", "npm run build")
             } else {
@@ -153,6 +163,28 @@ abstract class CopyFrontendAssetsTask : DefaultTask() {
     }
 }
 
+val skipFrontendBuild =
+    providers.gradleProperty("skipFrontendBuild")
+        .map(String::toBoolean)
+        .orElse(false)
+
+val viteEnvironmentInput =
+    listOf(
+        "VITE_FIREBASE_API_KEY",
+        "VITE_FIREBASE_AUTH_DOMAIN",
+        "VITE_FIREBASE_PROJECT_ID",
+        "VITE_FIREBASE_STORAGE_BUCKET",
+        "VITE_FIREBASE_MESSAGING_SENDER_ID",
+        "VITE_FIREBASE_APP_ID",
+        "VITE_FIREBASE_MEASUREMENT_ID",
+        "VITE_FIREBASE_DATABASE_ID",
+        "VITE_GOOGLE_OAUTH_CLIENT_ID",
+    ).mapNotNull { key ->
+        providers.environmentVariable(key).orNull
+            ?.takeIf { it.isNotBlank() }
+            ?.let { key to it }
+    }.toMap()
+
 val buildFrontend =
     tasks.register<BuildFrontendTask>("buildFrontend") {
         projectRoot.set(layout.projectDirectory.dir(".."))
@@ -161,6 +193,11 @@ val buildFrontend =
         if (publicDir.asFile.exists()) {
             webPublicDir.set(publicDir)
         }
+        val envLocal = layout.projectDirectory.file("../.env.local")
+        if (envLocal.asFile.exists()) {
+            envLocalFile.set(envLocal)
+        }
+        viteEnvVars.set(viteEnvironmentInput)
         webConfigFiles.from(
             layout.projectDirectory.file("../index.html"),
             layout.projectDirectory.file("../package.json"),
@@ -178,20 +215,22 @@ val copyFrontendAssets =
         targetDir.set(layout.projectDirectory.dir("src/main/assets"))
     }
 
-tasks.named("preBuild") {
-    dependsOn(copyFrontendAssets)
-}
-
-tasks.configureEach {
-    val taskName = name
-    if (taskName.startsWith("merge") && taskName.endsWith("Assets") ||
-        taskName.startsWith("compress") && taskName.endsWith("Assets") ||
-        taskName.startsWith("generate") && taskName.endsWith("Assets") ||
-        taskName.startsWith("lint") ||
-        taskName.startsWith("generate") && taskName.contains("Lint") ||
-        taskName.contains("UnitTest") && taskName.contains("JavaRes")
-    ) {
+if (!skipFrontendBuild.get()) {
+    tasks.named("preBuild") {
         dependsOn(copyFrontendAssets)
+    }
+
+    tasks.configureEach {
+        val taskName = name
+        if (taskName.startsWith("merge") && taskName.endsWith("Assets") ||
+            taskName.startsWith("compress") && taskName.endsWith("Assets") ||
+            taskName.startsWith("generate") && taskName.endsWith("Assets") ||
+            taskName.startsWith("lint") ||
+            taskName.startsWith("generate") && taskName.contains("Lint") ||
+            taskName.contains("UnitTest") && taskName.contains("JavaRes")
+        ) {
+            dependsOn(copyFrontendAssets)
+        }
     }
 }
 
