@@ -190,9 +190,7 @@ export const LoginPage: React.FC = () => {
       {/* Top Bar */}
       <header className="relative z-10 max-w-6xl w-full mx-auto flex items-center justify-between py-2 gap-2">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#121928] border border-[#222C42] flex items-center justify-center text-[#EEF0F4]">
-            <DriveHubLogo className="w-5 h-5" />
-          </div>
+          <DriveHubLogo className="w-8 h-8" />
           <span className="font-display font-semibold text-[#EEF0F4] text-[15px] leading-none tracking-[-0.015em]">
             DriveHub
           </span>

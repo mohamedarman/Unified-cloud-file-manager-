@@ -2,29 +2,54 @@ import React from 'react';
 
 export const DriveHubLogo: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
   <svg
-    viewBox="0 0 32 32"
+    viewBox="0 0 1024 1024"
     fill="none"
     xmlns="http://www.w3.org/2000/svg"
     className={className}
     aria-hidden="true"
   >
-    {/* Flat precision twin-plate Drive mark in currentColor + Archival Cobalt cut */}
-    <path
-      d="M6 19.5L13.2 7H19.4L12.2 19.5H6Z"
-      fill="#16181D"
-      className="dark:fill-[#EEF0F4]"
+    {/* Brand mark: obsidian rounded square badge with navy & royal-blue interlocking links */}
+    <rect
+      x="12"
+      y="12"
+      width="1000"
+      height="1000"
+      rx="220"
+      fill="#000000"
+      stroke="transparent"
+      strokeWidth="24"
+      className="dark:stroke-[#222C42]"
     />
-    <path
-      d="M14.2 12.5L19.4 21.5H26L20.8 12.5H14.2Z"
-      fill="#1E4DD8"
-      className="dark:fill-[#5B8DEF]"
-    />
-    <path
-      d="M8.5 21.5L11.6 26.5H23.2L26 21.5H8.5Z"
-      fill="#16181D"
-      className="dark:fill-[#EEF0F4]"
-      fillOpacity="0.82"
-    />
+    <g transform="translate(-30, -8)">
+      <path
+        d="M542 460V254A102 102 0 0 0 440 152H277A102 102 0 0 0 175 254V785A102 102 0 0 0 277 887H440A102 102 0 0 0 542 785V579"
+        stroke="#131D36"
+        strokeWidth="70"
+        strokeLinecap="butt"
+        fill="none"
+      />
+      <path
+        d="M602 283H794.5A115 115 0 0 1 909.5 398V640.5A115 115 0 0 1 794.5 755.5H602"
+        stroke="#1C4BD7"
+        strokeWidth="70"
+        strokeLinecap="butt"
+        fill="none"
+      />
+      <path
+        d="M482 283A63 63 0 0 0 419 346V409A110 110 0 0 0 529 519H555.5A110 110 0 0 0 665.5 409V390"
+        stroke="#1C4BD7"
+        strokeWidth="70"
+        strokeLinecap="butt"
+        fill="none"
+      />
+      <path
+        d="M482 755.5A63 63 0 0 1 419 692.5V629A110 110 0 0 1 529 519H555.5A110 110 0 0 1 665.5 629V649"
+        stroke="#1C4BD7"
+        strokeWidth="70"
+        strokeLinecap="butt"
+        fill="none"
+      />
+    </g>
   </svg>
 );
 
