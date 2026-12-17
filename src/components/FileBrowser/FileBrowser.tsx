@@ -160,6 +160,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
 
   // Base list of files in current scope
   const scopedBaseFiles = useMemo(() => {
+    const knownFolderIds = new Set(files.filter((f) => f.isFolder).map((f) => f.ref.fileId));
     return files.filter((file) => {
       // Account filter
       if (activeAccountId !== 'ALL' && file.ref.accountId !== activeAccountId) {
@@ -195,6 +196,9 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
 
       // Normal folder navigation
       if (currentTab === 'files') {
+        if (currentFolderId === null) {
+          return file.parentFolderId === null || !knownFolderIds.has(file.parentFolderId);
+        }
         return file.parentFolderId === currentFolderId;
       }
 

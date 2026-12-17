@@ -173,6 +173,40 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
     );
   });
 
+  it('normalizes opaque Google Drive root parent IDs to null for root listings while preserving subfolder parentFolderId', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () =>
+      new Response(
+        JSON.stringify({
+          files: [
+            {
+              id: 'file_root_1',
+              name: 'Quarterly.pdf',
+              mimeType: 'application/pdf',
+              size: '2048',
+              parents: ['0AK_OPAQUE_MY_DRIVE_ROOT_ID'],
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const gdrive = makeAccount('GOOGLE_DRIVE', 202);
+    cloudProviderService.storeTokenForAccount(202, {
+      accessToken: 'tok_gd_root',
+      grantedScopes: gdrive.grantedScopes,
+    });
+
+    const rootItems = await cloudProviderService.listRemoteFiles(gdrive, null);
+    expect(rootItems).toHaveLength(1);
+    expect(rootItems?.[0].parentFolderId).toBeNull();
+
+    const subItems = await cloudProviderService.listRemoteFiles(gdrive, 'folder_123');
+    expect(subItems).toHaveLength(1);
+    expect(subItems?.[0].parentFolderId).toBe('0AK_OPAQUE_MY_DRIVE_ROOT_ID');
+  });
+
   it('uses minimal openid/email/profile scopes for native Android PKCE Firebase login and completes callback safely', async () => {
     const win = globalThis.window as unknown as { UnifiedCloudBridge?: Record<string, unknown> };
     const prevBridge = win.UnifiedCloudBridge;

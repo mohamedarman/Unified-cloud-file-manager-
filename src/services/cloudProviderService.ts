@@ -174,7 +174,11 @@ async function generatePkceChallenge(): Promise<{ verifier: string; challenge: s
   return { verifier, challenge: base64 };
 }
 
-function mapDriveFileItem(accountId: LocalAccountId, item: Record<string, unknown>): CloudFile {
+function mapDriveFileItem(
+  accountId: LocalAccountId,
+  item: Record<string, unknown>,
+  isRootListing = false
+): CloudFile {
   const isFolder = item.mimeType === 'application/vnd.google-apps.folder';
   return {
     ref: {
@@ -193,7 +197,11 @@ function mapDriveFileItem(accountId: LocalAccountId, item: Record<string, unknow
       ? new Date(String(item.modifiedTime)).getTime()
       : Date.now(),
     isFolder,
-    parentFolderId: Array.isArray(item.parents) && item.parents[0] ? String(item.parents[0]) : null,
+    parentFolderId: isRootListing
+      ? null
+      : Array.isArray(item.parents) && item.parents[0]
+      ? String(item.parents[0])
+      : null,
     isShared: Boolean(item.shared),
     isOwnedByUser: item.ownedByMe !== false,
     isStarred: Boolean(item.starred),
@@ -840,7 +848,9 @@ class CloudProviderService {
     }
     const data = await res.json();
     const rawFiles = Array.isArray(data?.files) ? data.files : [];
-    return rawFiles.map((item: Record<string, unknown>) => mapDriveFileItem(account.localId, item));
+    return rawFiles.map((item: Record<string, unknown>) =>
+      mapDriveFileItem(account.localId, item, parentFolderId === null)
+    );
   }
 
   public async fetchRevisions(account: AccountRef, file: CloudFile): Promise<FileRevision[]> {
