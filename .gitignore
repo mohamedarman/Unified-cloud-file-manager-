@@ -55,4 +55,5 @@ spike-*/
 
 # Artifacts & Archives
 .aistudio/
+.firebase/
 *.zip
