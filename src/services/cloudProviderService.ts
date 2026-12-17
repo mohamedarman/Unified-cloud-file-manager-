@@ -418,7 +418,7 @@ class CloudProviderService {
         }
         const googleProvider = new GoogleAuthProvider();
         providerOAuthScopes.forEach((s) => googleProvider.addScope(s));
-        googleProvider.setCustomParameters({ prompt: 'select_account' });
+        googleProvider.setCustomParameters({ prompt: 'select_account consent' });
         const result = await signInWithPopup(linkerAuth, googleProvider);
         const credential = GoogleAuthProvider.credentialFromResult(result);
         void signOut(linkerAuth).catch(() => {});
