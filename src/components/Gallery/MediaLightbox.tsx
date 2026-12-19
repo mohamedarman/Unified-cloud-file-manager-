@@ -13,6 +13,7 @@ import {
 import { CloudFile, cacheKey } from '../../types';
 import { useFileManager } from '../../context/FileManagerContext';
 import { AccountBadge } from '../FileBrowser/AccountBadge';
+import { DriveImage } from '../common/DriveImage';
 import {
   humanReadableBytes,
   formatDate,
@@ -140,18 +141,18 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
         <div className="max-h-full max-w-full flex items-center justify-center">
           {isVideo ? (
             <div className="relative flex flex-col items-center">
-              {currentMedia.thumbnailLink ? (
-                <img
-                  src={currentMedia.thumbnailLink}
-                  alt={currentMedia.name}
-                  className="max-h-[75vh] max-w-[85vw] object-contain rounded-lg shadow-2xl"
-                />
-              ) : (
-                <div className="w-[70vw] max-w-md h-64 rounded-lg bg-slate-900 border border-white/10 flex flex-col items-center justify-center text-white/60 gap-2">
-                  <Play className="w-10 h-10" />
-                  <span className="text-xs px-4 truncate max-w-full">{currentMedia.name}</span>
-                </div>
-              )}
+              <DriveImage
+                file={currentMedia}
+                alt={currentMedia.name}
+                className="max-h-[75vh] max-w-[85vw] object-contain rounded-lg shadow-2xl"
+                loading="eager"
+                fallback={
+                  <div className="w-[70vw] max-w-md h-64 rounded-lg bg-slate-900 border border-white/10 flex flex-col items-center justify-center text-white/60 gap-2">
+                    <Play className="w-10 h-10" />
+                    <span className="text-xs px-4 truncate max-w-full">{currentMedia.name}</span>
+                  </div>
+                }
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -172,24 +173,29 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
                 Duration: {formatDuration(currentMedia.durationSeconds)}
               </div>
             </div>
-          ) : currentMedia.thumbnailLink ? (
-            <img
-              src={currentMedia.thumbnailLink}
-              alt={currentMedia.name}
-              className="max-h-[80vh] max-w-[90vw] object-contain rounded-lg shadow-2xl select-none"
-            />
           ) : (
-            <div className="p-8 rounded-xl bg-slate-900 border border-white/10 text-center space-y-2 text-white/70">
-              <p className="text-sm font-medium text-white">{currentMedia.name}</p>
-              <p className="text-xs text-white/50">No preview thumbnail returned by Google Drive.</p>
-              <button
-                type="button"
-                onClick={() => void downloadFile(currentMedia)}
-                className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer"
-              >
-                Download Original
-              </button>
-            </div>
+            <DriveImage
+              file={currentMedia}
+              alt={currentMedia.name}
+              preferFullRes
+              loading="eager"
+              className="max-h-[80vh] max-w-[90vw] object-contain rounded-lg shadow-2xl select-none"
+              fallback={
+                <div className="p-8 rounded-xl bg-slate-900 border border-white/10 text-center space-y-2 text-white/70">
+                  <p className="text-sm font-medium text-white">{currentMedia.name}</p>
+                  <p className="text-xs text-white/50">
+                    Preview unavailable. Reconnect Gmail Drive or download the original file.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void downloadFile(currentMedia)}
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer"
+                  >
+                    Download Original
+                  </button>
+                </div>
+              }
+            />
           )}
         </div>
 
@@ -276,13 +282,16 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
                 : 'border-transparent opacity-55 hover:opacity-100'
             }`}
           >
-            {m.thumbnailLink ? (
-              <img src={m.thumbnailLink} alt={m.name} className="w-full h-full object-cover" />
-            ) : (
-              <span className="w-full h-full flex items-center justify-center text-[12px] font-mono text-[#9DA7BB]">
-                {m.mimeType.startsWith('video/') ? 'VID' : 'IMG'}
-              </span>
-            )}
+            <DriveImage
+              file={m}
+              alt={m.name}
+              className="w-full h-full object-cover"
+              fallback={
+                <span className="w-full h-full flex items-center justify-center text-[12px] font-mono text-[#9DA7BB]">
+                  {m.mimeType.startsWith('video/') ? 'VID' : 'IMG'}
+                </span>
+              }
+            />
           </button>
         ))}
       </div>

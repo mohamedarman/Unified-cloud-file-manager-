@@ -7,20 +7,45 @@ import {
   Menu,
 } from 'lucide-react';
 import { useFileManager, NavigationTab } from '../context/FileManagerContext';
+import { AccountState } from '../types';
 
 interface MobileBottomNavProps {
   onOpenMoreMenu: () => void;
 }
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenMoreMenu }) => {
-  const { currentTab, setCurrentTab, setCurrentFolderId, pendingOperations } = useFileManager();
+  const {
+    currentTab,
+    setCurrentTab,
+    setCurrentFolderId,
+    setSearchQuery,
+    setFilterOption,
+    setActiveProvider,
+    accounts,
+    files,
+    syncStatuses,
+    syncAllAccounts,
+    pendingOperations,
+  } = useFileManager();
 
   const handleTabClick = (tab: NavigationTab) => {
     setCurrentTab(tab);
     if (tab === 'files') {
       setCurrentFolderId(null);
+      setSearchQuery('');
+      setFilterOption('all');
+      setActiveProvider('ALL');
+      if (accounts.length > 0 && files.length === 0) {
+        void syncAllAccounts().catch(() => {});
+      }
     }
   };
+
+  const hasSyncAlert = accounts.some(
+    (acc) =>
+      acc.state !== AccountState.CONNECTED ||
+      syncStatuses[acc.localId]?.status === 'error'
+  );
 
   const pendingOpsCount = pendingOperations.filter(
     (op) => op.state === 'QUEUED' || op.state === 'RUNNING' || op.outcomeUncertain
@@ -31,7 +56,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenMoreMenu
       <button
         type="button"
         onClick={() => handleTabClick('files')}
-        className={`flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-colors duration-150 min-w-[56px] min-h-[44px] cursor-pointer ${
+        className={`relative flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-colors duration-150 min-w-[56px] min-h-[44px] cursor-pointer ${
           currentTab === 'files'
             ? 'text-[#1E4DD8] dark:text-[#5B8DEF] font-medium'
             : 'text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4]'
@@ -39,6 +64,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenMoreMenu
       >
         <Folder className="w-[18px] h-[18px] stroke-[1.5]" />
         <span className="text-[11px] mt-0.5">Files</span>
+        {hasSyncAlert && (
+          <span className="absolute top-1.5 right-3 w-2 h-2 rounded-full bg-[#e5484d]" />
+        )}
       </button>
 
       <button

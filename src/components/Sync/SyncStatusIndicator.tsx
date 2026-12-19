@@ -60,8 +60,14 @@ export const SyncStatusIndicator: React.FC = () => {
 
   const handleSyncAll = async () => {
     setIsSyncingAll(true);
-    await syncAllAccounts();
-    setIsSyncingAll(false);
+    try {
+      await syncAllAccounts();
+      toast.success('All connected Gmail Drives synchronized');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Sync failed for one or more Drive accounts');
+    } finally {
+      setIsSyncingAll(false);
+    }
   };
 
   return (
@@ -202,7 +208,13 @@ export const SyncStatusIndicator: React.FC = () => {
 
                     {/* Single Sync Button */}
                     <button
-                      onClick={() => syncAccount(acc.localId)}
+                      onClick={() => {
+                        void syncAccount(acc.localId).catch((err: unknown) => {
+                          toast.error(
+                            err instanceof Error ? err.message : `Sync failed for ${acc.displayEmail}`
+                          );
+                        });
+                      }}
                       disabled={isItemSyncing}
                       className="p-1.5 text-[#5A606D] dark:text-[#9DA7BB] hover:text-[#16181D] dark:hover:text-[#EEF0F4] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] rounded-md transition-colors disabled:opacity-50 shrink-0 cursor-pointer"
                       title="Sync account now"

@@ -17,6 +17,7 @@ import { CloudFile, PROVIDERS } from '../../types';
 import { useFileManager } from '../../context/FileManagerContext';
 import { FileIcon, getFileTypeDetails } from '../FileBrowser/FileIcon';
 import { AccountBadge } from '../FileBrowser/AccountBadge';
+import { DriveImage } from '../common/DriveImage';
 import { humanReadableBytes, formatDate } from '../../utils/formatters';
 import { toast } from 'sonner';
 
@@ -58,8 +59,8 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#DCE0EC] dark:border-[#222C42]">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 sm:px-5 py-3.5 border-b border-[#DCE0EC] dark:border-[#222C42]">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B]">
               <FileIcon
                 mimeType={file.mimeType}
@@ -68,18 +69,18 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                 className="w-4 h-4"
               />
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1 overflow-hidden">
               <h3 className="text-sm font-medium truncate" title={file.name}>
                 {file.name}
               </h3>
-              <div className="flex items-center gap-2 text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
                 <AccountBadge accountId={file.ref.accountId} />
-                <span>·</span>
-                <span>{meta.label}</span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{meta.label}</span>
                 {!file.isFolder && (
                   <>
-                    <span>·</span>
-                    <span className="font-mono tabular-nums">
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums whitespace-nowrap">
                       {humanReadableBytes(file.sizeBytes)}
                     </span>
                   </>
@@ -88,7 +89,7 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0 ml-4">
+          <div className="flex items-center justify-end gap-1.5 shrink-0 sm:ml-4">
             <button
               onClick={() => {
                 toggleStar(file);
@@ -146,11 +147,43 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
 
         {/* Preview Area */}
         <div className="flex-1 min-h-[300px] max-h-[500px] overflow-y-auto bg-[#F5F6FA] dark:bg-[#0B101B] flex items-center justify-center p-6 relative">
-          {file.thumbnailLink ? (
-            <img
-              src={file.thumbnailLink}
+          {file.mimeType.startsWith('image/') || file.thumbnailLink || file.contentDataUrl ? (
+            <DriveImage
+              file={file}
               alt={file.name}
+              preferFullRes
+              loading="eager"
               className="max-h-[460px] max-w-full rounded-lg object-contain border border-[#DCE0EC] dark:border-[#222C42]"
+              fallback={
+                file.previewText ? (
+                  <div className="w-full max-w-xl bg-[#ffffff] dark:bg-[#121928] p-5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] font-mono text-[12px] text-[#16181D] dark:text-[#EEF0F4] whitespace-pre-wrap leading-relaxed max-h-[440px] overflow-y-auto">
+                    <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#DCE0EC] dark:border-[#222C42] text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                      <span>Text preview</span>
+                      <span>UTF-8</span>
+                    </div>
+                    {file.previewText}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-center p-8 space-y-3">
+                    <div className="w-14 h-14 rounded-xl flex items-center justify-center border border-[#DCE0EC] dark:border-[#222C42] bg-[#ffffff] dark:bg-[#121928]">
+                      <FileIcon
+                        mimeType={file.mimeType}
+                        fileName={file.name}
+                        isFolder={file.isFolder}
+                        className="w-7 h-7"
+                      />
+                    </div>
+                    <div>
+                      <p className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                        {file.name}
+                      </p>
+                      <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1">
+                        {meta.label} · {file.mimeType}
+                      </p>
+                    </div>
+                  </div>
+                )
+              }
             />
           ) : file.previewText ? (
             <div className="w-full max-w-xl bg-[#ffffff] dark:bg-[#121928] p-5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] font-mono text-[12px] text-[#16181D] dark:text-[#EEF0F4] whitespace-pre-wrap leading-relaxed max-h-[440px] overflow-y-auto">

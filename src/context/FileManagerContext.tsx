@@ -31,6 +31,7 @@ import {
 import {
   buildCapabilitiesForProvider,
   cloudProviderService,
+  OAuthSessionExpiredError,
   VerifiedProviderAccount,
 } from '../services/cloudProviderService';
 import { offlineCacheService, OfflineCacheStats } from '../services/offlineCacheService';
@@ -266,6 +267,11 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
   const nativeOpIdsRef = useRef<Map<number, number>>(new Map());
   const accountsRef = useRef<AccountRef[]>(accounts);
   accountsRef.current = accounts;
+  const filesRef = useRef<CloudFile[]>(files);
+  filesRef.current = files;
+  const processingOAuthCallbackRef = useRef<boolean>(false);
+  const autoSyncedAccountsRef = useRef<Set<string>>(new Set());
+  const localAccountsDirtyRef = useRef<boolean>(false);
   const opAllocatorRef = useRef<() => number>(
     createMonotonicIdAllocator(
       pendingOperations.reduce((max, op) => Math.max(max, op.id), 0)
@@ -300,9 +306,17 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       localOps.reduce((max, op) => Math.max(max, op.id), 0)
     );
 
+    localAccountsDirtyRef.current = false;
     setAccounts(localAccs);
     setFiles(localFiles);
-    setCapabilities(safeGetItem(capabilitiesKey, defaultCapabilities));
+    const localCaps = safeGetItem(capabilitiesKey, defaultCapabilities);
+    const mergedLocalCaps: Record<number, ProviderCapabilities> = { ...localCaps };
+    localAccs.forEach((acc) => {
+      if (!mergedLocalCaps[acc.localId]) {
+        mergedLocalCaps[acc.localId] = buildCapabilitiesForProvider(acc.provider, acc.grantedScopes);
+      }
+    });
+    setCapabilities(mergedLocalCaps);
     setQuotas(localQuotas);
     setPendingOperations(localOps);
     setAuditLogs(safeGetItem(auditLogsKey, []));
@@ -318,9 +332,17 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         const remote = await databaseService.loadUserWorkspace();
         if (!active || !remote) return;
         if (remote.hasRemoteData) {
-          setAccounts(remote.accounts);
-          setFiles(remote.files);
-          setQuotas(remote.quotas);
+          // Avoid wiping accounts/files connected while Firestore load was in flight
+          if (!localAccountsDirtyRef.current) {
+            setAccounts(remote.accounts);
+            setFiles(remote.files);
+            setQuotas(remote.quotas);
+            const rebuiltCaps: Record<number, ProviderCapabilities> = {};
+            remote.accounts.forEach((acc) => {
+              rebuiltCaps[acc.localId] = buildCapabilitiesForProvider(acc.provider, acc.grantedScopes);
+            });
+            setCapabilities((prev) => ({ ...rebuiltCaps, ...prev }));
+          }
           opAllocatorRef.current = createMonotonicIdAllocator(
             remote.operations.reduce((max, op) => Math.max(max, op.id), 0)
           );
@@ -637,109 +659,177 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     []
   );
 
-  // Complete Chrome Custom Tabs / OAuth redirect callback if returning to app
-  useEffect(() => {
-    const checkCallback = async () => {
+  const findMatchingExistingAccount = (
+    list: AccountRef[],
+    provider: ProviderId,
+    displayEmail: string,
+    providerAccountId?: string
+  ): AccountRef | undefined => {
+    const normalizedEmail = displayEmail.trim().toLowerCase();
+    return list.find(
+      (a) =>
+        a.provider === provider &&
+        ((providerAccountId && a.providerAccountId === providerAccountId) ||
+          a.displayEmail.trim().toLowerCase() === normalizedEmail)
+    );
+  };
+
+  const upsertAuthorizedDriveAccountAndSync = useCallback(
+    async (verified: VerifiedProviderAccount, badgeLabel: string): Promise<AccountRef> => {
+      const currentAccounts = accountsRef.current;
+      const existingAccount = findMatchingExistingAccount(
+        currentAccounts,
+        verified.provider,
+        verified.displayEmail,
+        verified.providerAccountId
+      );
+
+      const targetId = existingAccount
+        ? existingAccount.localId
+        : ((currentAccounts.reduce((max, a) => Math.max(max, a.localId), 0) + 1) as LocalAccountId);
+      const providerMeta = PROVIDERS[verified.provider];
+      const targetAccount: AccountRef = {
+        localId: targetId,
+        provider: verified.provider,
+        providerAccountId: verified.providerAccountId,
+        displayEmail: verified.displayEmail,
+        displayName: verified.displayName,
+        color: existingAccount?.color || pickAccountColor(targetId),
+        badgeLabel: badgeLabel || existingAccount?.badgeLabel || verified.displayEmail.split('@')[0],
+        state: AccountState.CONNECTED,
+        grantedScopes: verified.grantedScopes,
+        lastVerifiedAt: Date.now(),
+      };
+
+      localAccountsDirtyRef.current = true;
+      autoSyncedAccountsRef.current.add(`${userId}:${targetId}`);
+
+      cloudProviderService.storeTokenForAccount(targetId, {
+        accessToken: verified.accessToken,
+        refreshToken: verified.refreshToken,
+        expiresAtMillis: verified.expiresAtMillis,
+        grantedScopes: verified.grantedScopes,
+        provider: verified.provider,
+        providerAccountId: verified.providerAccountId,
+        displayEmail: verified.displayEmail,
+      });
+
+      const newQuota: QuotaUsage = {
+        providerId: verified.provider,
+        accountId: targetId,
+        usedBytes: verified.quota.usedBytes,
+        limitBytes: verified.quota.limitBytes ?? providerMeta.defaultQuotaBytes,
+        manageUrl: providerMeta.manageUrl,
+      };
+
+      setAccounts((prev) =>
+        existingAccount
+          ? prev.map((a) => (a.localId === targetId ? targetAccount : a))
+          : [...prev, targetAccount]
+      );
+      setCapabilities((cPrev) => ({
+        ...cPrev,
+        [targetId]: buildCapabilitiesForProvider(verified.provider, verified.grantedScopes),
+      }));
+      setQuotas((qPrev) => ({ ...qPrev, [targetId]: newQuota }));
+      safePersistFirestore(() => databaseService.saveAccount(targetAccount, newQuota), 'saveAccount');
+
+      setSyncStatuses((prev) => ({
+        ...prev,
+        [targetId]: {
+          provider: verified.provider,
+          accountId: targetId,
+          status: 'syncing',
+          lastSyncedAt: prev[targetId]?.lastSyncedAt || Date.now(),
+          latencyMs: 0,
+          itemsSynced: prev[targetId]?.itemsSynced || 0,
+          autoSyncIntervalMinutes: prev[targetId]?.autoSyncIntervalMinutes || 5,
+        },
+      }));
+
       try {
-        const completed = await cloudProviderService.completePendingOAuthCallback();
-        if (!completed) return;
-        const { account: verified, badgeLabel } = completed;
-        const currentAccounts = accountsRef.current;
-        if (
-          isDuplicateProviderAccount(
-            currentAccounts,
-            verified.provider,
-            verified.displayEmail,
-            verified.providerAccountId
-          )
-        ) {
-          return;
-        }
-        const newId =
-          (currentAccounts.reduce((max, a) => Math.max(max, a.localId), 0) + 1) as LocalAccountId;
-        const providerMeta = PROVIDERS[verified.provider];
-        const newAccount: AccountRef = {
-          localId: newId,
-          provider: verified.provider,
-          providerAccountId: verified.providerAccountId,
-          displayEmail: verified.displayEmail,
-          displayName: verified.displayName,
-          color: pickAccountColor(newId),
-          badgeLabel: badgeLabel || verified.displayEmail.split('@')[0],
-          state: AccountState.CONNECTED,
-          grantedScopes: verified.grantedScopes,
-          lastVerifiedAt: Date.now(),
-        };
-
-        cloudProviderService.storeTokenForAccount(newId, {
-          accessToken: verified.accessToken,
-          refreshToken: verified.refreshToken,
-          expiresAtMillis: verified.expiresAtMillis,
-          grantedScopes: verified.grantedScopes,
-          provider: verified.provider,
-          providerAccountId: verified.providerAccountId,
-          displayEmail: verified.displayEmail,
+        const deltaResult = await cloudProviderService.syncAccountDelta(targetAccount, {
+          forceFullSync: true,
         });
-
-        const newQuota: QuotaUsage = {
-          providerId: verified.provider,
-          accountId: newId,
-          usedBytes: verified.quota.usedBytes,
-          limitBytes: verified.quota.limitBytes ?? providerMeta.defaultQuotaBytes,
-          manageUrl: providerMeta.manageUrl,
-        };
-
-        setAccounts((prev) => {
-          if (
-            isDuplicateProviderAccount(
-              prev,
-              verified.provider,
-              verified.displayEmail,
-              verified.providerAccountId
-            )
-          ) {
-            return prev;
-          }
-          return [...prev, newAccount];
+        const remoteFiles = deltaResult.files ?? [];
+        setFiles((prev) => {
+          const existingMap = new Map(prev.map((f) => [cacheKey(f.ref), f]));
+          const mergedRemote = remoteFiles.map((rf) => {
+            const old = existingMap.get(cacheKey(rf.ref));
+            return old
+              ? {
+                  ...rf,
+                  isOfflineAvailable: old.isOfflineAvailable,
+                  contentDataUrl: old.contentDataUrl,
+                  previewText: old.previewText,
+                }
+              : rf;
+          });
+          return [...mergedRemote, ...prev.filter((f) => f.ref.accountId !== targetId)];
         });
-        setCapabilities((cPrev) => ({
-          ...cPrev,
-          [newId]: buildCapabilitiesForProvider(verified.provider, verified.grantedScopes),
-        }));
-        setQuotas((qPrev) => ({ ...qPrev, [newId]: newQuota }));
-        safePersistFirestore(() => databaseService.saveAccount(newAccount, newQuota), 'saveAccount');
-
-        const remoteFiles = await cloudProviderService.listRemoteFiles(newAccount, null);
-        if (remoteFiles) {
-          setFiles((prev) => [
-            ...remoteFiles,
-            ...prev.filter((f) => f.ref.accountId !== newId),
-          ]);
-          remoteFiles.forEach((f) =>
-            safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
-          );
+        remoteFiles.forEach((f) =>
+          safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
+        );
+        if (deltaResult.quota) {
+          setQuotas((prev) => ({ ...prev, [targetId]: deltaResult.quota! }));
+          safePersistFirestore(() => databaseService.saveQuota(deltaResult.quota!), 'saveQuota');
         }
         setSyncStatuses((prev) => ({
           ...prev,
-          [newId]: {
+          [targetId]: {
             provider: verified.provider,
-            accountId: newId,
+            accountId: targetId,
             status: 'synced',
             lastSyncedAt: Date.now(),
-            latencyMs: 1,
-            itemsSynced: remoteFiles?.length ?? 0,
+            latencyMs: deltaResult.latencyMs,
+            itemsSynced: remoteFiles.filter((f) => !f.isTrashed).length,
             autoSyncIntervalMinutes: 5,
+            errorMessage: undefined,
           },
         }));
-        addAuditLog(
-          newId,
-          'ACCOUNT_CONNECTED',
-          `Live OAuth 2.0 verification succeeded for Google Drive (${Redactor.maskEmail(
-            verified.displayEmail
-          )}).`
-        );
+      } catch (listErr) {
+        const msg = listErr instanceof Error ? listErr.message : 'Initial Drive file listing failed';
+        console.warn('Initial file listing warning:', listErr);
+        setSyncStatuses((prev) => ({
+          ...prev,
+          [targetId]: {
+            provider: verified.provider,
+            accountId: targetId,
+            status: 'error',
+            lastSyncedAt: Date.now(),
+            latencyMs: 0,
+            itemsSynced: 0,
+            autoSyncIntervalMinutes: 5,
+            errorMessage: msg,
+          },
+        }));
+      }
+
+      addAuditLog(
+        targetId,
+        existingAccount ? 'ACCOUNT_REAUTH' : 'ACCOUNT_CONNECTED',
+        `Live OAuth 2.0 verification succeeded for Google Drive (${Redactor.maskEmail(
+          verified.displayEmail
+        )}).`
+      );
+      return targetAccount;
+    },
+    [addAuditLog, userId]
+  );
+
+  // Complete Chrome Custom Tabs / OAuth redirect callback if returning to app
+  useEffect(() => {
+    const checkCallback = async () => {
+      if (processingOAuthCallbackRef.current) return;
+      processingOAuthCallbackRef.current = true;
+      try {
+        const completed = await cloudProviderService.completePendingOAuthCallback();
+        if (!completed) return;
+        await upsertAuthorizedDriveAccountAndSync(completed.account, completed.badgeLabel);
       } catch (err) {
         console.warn('Pending OAuth callback handling warning:', err);
+      } finally {
+        processingOAuthCallbackRef.current = false;
       }
     };
 
@@ -758,10 +848,14 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [addAuditLog]);
+  }, [upsertAuthorizedDriveAccountAndSync]);
 
   const navigateToFolder = (folderId: string | null) => {
-    setFolderHistory((prev) => [...prev, currentFolderId ?? '__ROOT__']);
+    if (folderId === null) {
+      setFolderHistory([]);
+    } else {
+      setFolderHistory((prev) => [...prev, currentFolderId ?? '__ROOT__']);
+    }
     setCurrentFolderId(folderId);
     setSelectedFileKeys(new Set());
     if (folderId) {
@@ -922,95 +1016,22 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       badgeLabel
     );
 
-    if (
-      isDuplicateProviderAccount(
-        accounts,
-        provider,
-        verified.displayEmail,
-        verified.providerAccountId
-      )
-    ) {
-      throw new Error(
-        `This ${PROVIDERS[provider].name} account (${verified.displayEmail}) is already connected.`
-      );
-    }
-
-    const newId = (accounts.reduce((max, a) => Math.max(max, a.localId), 0) + 1) as LocalAccountId;
-    const providerMeta = PROVIDERS[provider];
-    const newAccount: AccountRef = {
-      localId: newId,
+    const existing = findMatchingExistingAccount(
+      accountsRef.current,
       provider,
-      providerAccountId: verified.providerAccountId,
-      displayEmail: verified.displayEmail,
-      displayName: verified.displayName,
-      color: pickAccountColor(newId),
-      badgeLabel: badgeLabel || verified.displayEmail.split('@')[0],
-      state: AccountState.CONNECTED,
-      grantedScopes: verified.grantedScopes,
-      lastVerifiedAt: Date.now(),
-    };
-
-    cloudProviderService.storeTokenForAccount(newId, {
-      accessToken: verified.accessToken,
-      refreshToken: verified.refreshToken,
-      expiresAtMillis: verified.expiresAtMillis,
-      grantedScopes: verified.grantedScopes,
-      provider,
-      providerAccountId: verified.providerAccountId,
-      displayEmail: verified.displayEmail,
-    });
-
-    const newQuota: QuotaUsage = {
-      providerId: provider,
-      accountId: newId,
-      usedBytes: verified.quota.usedBytes,
-      limitBytes: verified.quota.limitBytes ?? providerMeta.defaultQuotaBytes,
-      manageUrl: providerMeta.manageUrl,
-    };
-
-    const computedCapabilities = buildCapabilitiesForProvider(provider, verified.grantedScopes);
-
-    setAccounts((prev) => [...prev, newAccount]);
-    setCapabilities((prev) => ({ ...prev, [newId]: computedCapabilities }));
-    setQuotas((prev) => ({ ...prev, [newId]: newQuota }));
-
-    try {
-      const remoteFiles = await cloudProviderService.listRemoteFiles(newAccount, null);
-      if (remoteFiles && remoteFiles.length > 0) {
-        setFiles((prev) => [
-          ...remoteFiles,
-          ...prev.filter((f) => f.ref.accountId !== newId),
-        ]);
-        remoteFiles.forEach((f) =>
-          safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
-        );
-      }
-      setSyncStatuses((prev) => ({
-        ...prev,
-        [newId]: {
-          provider,
-          accountId: newId,
-          status: 'synced',
-          lastSyncedAt: Date.now(),
-          latencyMs: 1,
-          itemsSynced: remoteFiles?.length ?? 0,
-          autoSyncIntervalMinutes: 5,
-        },
-      }));
-    } catch (listErr) {
-      console.warn('Initial file listing warning:', listErr);
-    }
-
-    safePersistFirestore(() => databaseService.saveAccount(newAccount, newQuota), 'saveAccount');
-    addAuditLog(
-      newId,
-      'ACCOUNT_CONNECTED',
-      `Live OAuth 2.0 verification succeeded for ${providerMeta.name} (${Redactor.maskEmail(
-        verified.displayEmail
-      )}).`
+      verified.displayEmail,
+      verified.providerAccountId
     );
+    if (
+      existing &&
+      existing.state === AccountState.CONNECTED &&
+      cloudProviderService.hasLiveToken(existing.localId)
+    ) {
+      // Refresh credentials & re-sync files cleanly instead of blocking re-connection
+      return upsertAuthorizedDriveAccountAndSync(verified, badgeLabel);
+    }
 
-    return newAccount;
+    return upsertAuthorizedDriveAccountAndSync(verified, badgeLabel);
   };
 
   const disconnectAccount = (accountId: LocalAccountId) => {
@@ -1081,7 +1102,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
           )
         );
         throw new Error(
-          `OAuth session for ${account.displayEmail} has expired. Remove and re-connect this Gmail account to sign in again.`
+          `OAuth session for ${account.displayEmail} has expired. Click Connect Gmail and sign in with this Gmail account to refresh access without losing your workspace.`
         );
       }
     }
@@ -2217,8 +2238,8 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     setInspectedFile(null);
   };
 
-  const syncAccount = async (accountId: LocalAccountId) => {
-    const account = accounts.find((a) => a.localId === accountId);
+  const syncAccount = useCallback(async (accountId: LocalAccountId): Promise<void> => {
+    const account = accountsRef.current.find((a) => a.localId === accountId);
     if (!account) return;
 
     setSyncStatuses((prev) => ({
@@ -2236,14 +2257,17 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     }));
 
     try {
+      const hasCachedAccountFiles = filesRef.current.some((f) => f.ref.accountId === accountId);
       const {
         latencyMs,
-        files: remoteRootFiles,
+        files: remoteFullFiles,
         changedFiles,
         removedFileIds,
         isIncrementalDelta,
         quota: liveQuota,
-      } = await cloudProviderService.syncAccountDelta(account);
+      } = await cloudProviderService.syncAccountDelta(account, {
+        forceFullSync: !hasCachedAccountFiles,
+      });
 
       let syncedItemsCount = 0;
 
@@ -2274,10 +2298,10 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         changedFiles.forEach((f) =>
           safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
         );
-      } else if (remoteRootFiles !== null) {
+      } else if (remoteFullFiles !== null) {
         setFiles((prev) => {
           const existingMap = new Map(prev.map((f) => [cacheKey(f.ref), f]));
-          const mergedRoot = remoteRootFiles.map((rf) => {
+          const mergedRemote = remoteFullFiles.map((rf) => {
             const old = existingMap.get(cacheKey(rf.ref));
             return old
               ? {
@@ -2288,14 +2312,12 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
                 }
               : rf;
           });
-          const preservedSubfolderAndOther = prev.filter(
-            (f) => !(f.ref.accountId === accountId && f.parentFolderId === null)
-          );
-          const next = [...mergedRoot, ...preservedSubfolderAndOther];
+          const otherAccountFiles = prev.filter((f) => f.ref.accountId !== accountId);
+          const next = [...mergedRemote, ...otherAccountFiles];
           syncedItemsCount = next.filter((f) => f.ref.accountId === accountId && !f.isTrashed).length;
           return next;
         });
-        remoteRootFiles.forEach((f) =>
+        remoteFullFiles.forEach((f) =>
           safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
         );
       }
@@ -2304,6 +2326,14 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         setQuotas((prev) => ({ ...prev, [accountId]: liveQuota }));
         safePersistFirestore(() => databaseService.saveQuota(liveQuota), 'saveQuota');
       }
+
+      setAccounts((prev) =>
+        prev.map((a) =>
+          a.localId === accountId
+            ? { ...a, state: AccountState.CONNECTED, lastVerifiedAt: Date.now() }
+            : a
+        )
+      );
 
       setSyncStatuses((prev) => ({
         ...prev,
@@ -2326,25 +2356,57 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Sync failed';
+      const isAuthFailure =
+        err instanceof OAuthSessionExpiredError ||
+        /expired|missing|HTTP 401|reconnect/i.test(msg);
+      if (isAuthFailure) {
+        setAccounts((prev) =>
+          prev.map((a) =>
+            a.localId === accountId ? { ...a, state: AccountState.REAUTH_REQUIRED } : a
+          )
+        );
+      }
       setSyncStatuses((prev) => ({
         ...prev,
         [accountId]: {
           provider: account.provider,
           accountId,
           status: 'error',
-          lastSyncedAt: Date.now(),
+          lastSyncedAt: prev[accountId]?.lastSyncedAt || 0,
           latencyMs: 0,
-          itemsSynced: 0,
+          itemsSynced: prev[accountId]?.itemsSynced || 0,
           autoSyncIntervalMinutes: 5,
           errorMessage: msg,
         },
       }));
       addAuditLog(accountId, 'BACKGROUND_SYNC_ERROR', `Delta sync failed: ${msg}`, undefined, 'ERROR');
+      throw err;
     }
-  };
+  }, [addAuditLog]);
+
+  useEffect(() => {
+    if (hydratedUserId !== userId || accounts.length === 0) return;
+    accounts.forEach((acc) => {
+      const sessionKey = `${userId}:${acc.localId}`;
+      if (autoSyncedAccountsRef.current.has(sessionKey)) return;
+      const accountHasFiles = filesRef.current.some((f) => f.ref.accountId === acc.localId);
+      if (!accountHasFiles && cloudProviderService.hasLiveToken(acc.localId)) {
+        autoSyncedAccountsRef.current.add(sessionKey);
+        void syncAccount(acc.localId).catch(() => {});
+      }
+    });
+  }, [hydratedUserId, userId, accounts, syncAccount]);
 
   const syncAllAccounts = async () => {
-    await Promise.all(accounts.map((acc) => syncAccount(acc.localId)));
+    const results = await Promise.allSettled(accounts.map((acc) => syncAccount(acc.localId)));
+    const rejected = results.find(
+      (res): res is PromiseRejectedResult => res.status === 'rejected'
+    );
+    if (rejected) {
+      throw rejected.reason instanceof Error
+        ? rejected.reason
+        : new Error('One or more Drive accounts failed to sync.');
+    }
   };
 
   return (

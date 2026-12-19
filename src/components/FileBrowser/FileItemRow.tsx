@@ -32,8 +32,16 @@ export const FileItemRow: React.FC<FileItemRowProps> = ({
 
   return (
     <tr
-      onClick={() => onOpenDetails(file)}
-      onDoubleClick={() => onDoubleClick(file)}
+      onClick={() => {
+        if (file.isFolder) {
+          onDoubleClick(file);
+        } else {
+          onOpenDetails(file);
+        }
+      }}
+      onDoubleClick={() => {
+        if (!file.isFolder) onDoubleClick(file);
+      }}
       className={`group border-b border-[#ECEEF4] dark:border-[#222C42] cursor-pointer text-[13px] select-none transition-colors duration-150 ${
         isSelected
           ? 'bg-[#EFF4FF] dark:bg-[#182236]'
@@ -72,7 +80,9 @@ export const FileItemRow: React.FC<FileItemRowProps> = ({
               {file.name}
             </span>
             <span className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] block truncate">
-              {fileMeta.label} ({file.isFolder ? 'Folder' : humanReadableBytes(file.sizeBytes)})
+              {file.isFolder
+                ? 'Folder'
+                : `${fileMeta.label} · ${humanReadableBytes(file.sizeBytes)}`}
             </span>
           </div>
         </div>

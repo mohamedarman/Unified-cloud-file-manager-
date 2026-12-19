@@ -1,6 +1,7 @@
+
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { databaseService } from '../databaseService';
-import { cloudProviderService } from '../cloudProviderService';
+import { cloudProviderService, OAuthSessionExpiredError } from '../cloudProviderService';
 import { AccountRef, AccountState, CloudFile, PendingOperation } from '../../types';
 
 const memoryStore: Record<string, string> = {};
@@ -112,7 +113,7 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
         null,
         file,
         new AbortController().signal,
-        () => {}
+        () => { }
       )
     ).rejects.toThrow(/OAuth 2\.0 token/i);
 
@@ -275,6 +276,131 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
       expect(sessionStorage.getItem('ucfm_firebase_login_pkce_v1')).toBeNull();
     } finally {
       win.UnifiedCloudBridge = prevBridge;
+    }
+  });
+
+  it('rejects syncAccountDelta when OAuth token is missing instead of reporting empty success', async () => {
+    const acc = makeAccount('GOOGLE_DRIVE', 303);
+    await expect(cloudProviderService.syncAccountDelta(acc)).rejects.toThrow(
+      OAuthSessionExpiredError
+    );
+  });
+
+  it('forces full root and subfolder indexing during syncAccountDelta when forceFullSync is true', async () => {
+    localStorage.setItem('ucfm_delta_cursor_v2_404', 'stale_cursor_1');
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/changes/startPageToken')) {
+        return new Response(JSON.stringify({ startPageToken: 'fresh_cursor_2' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/about?fields=storageQuota')) {
+        return new Response(JSON.stringify({ storageQuota: { usage: '1024', limit: '16106127360' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes(encodeURIComponent("'root' in parents"))) {
+        return new Response(
+          JSON.stringify({
+            files: [
+              {
+                id: 'folder_photos',
+                name: 'Photos',
+                mimeType: 'application/vnd.google-apps.folder',
+                parents: ['0AK_ROOT_ID'],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          files: [
+            {
+              id: 'folder_photos',
+              name: 'Photos',
+              mimeType: 'application/vnd.google-apps.folder',
+              parents: ['0AK_ROOT_ID'],
+            },
+            {
+              id: 'img_in_folder',
+              name: 'vacation.jpg',
+              mimeType: 'image/jpeg',
+              size: '5120',
+              parents: ['folder_photos'],
+              thumbnailLink: 'https://lh3.googleusercontent.com/mock-thumb',
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const acc = makeAccount('GOOGLE_DRIVE', 404);
+    cloudProviderService.storeTokenForAccount(404, {
+      accessToken: 'tok_full_sync',
+      grantedScopes: acc.grantedScopes,
+    });
+
+    const synced = await cloudProviderService.syncAccountDelta(acc, { forceFullSync: true });
+    expect(synced.isIncrementalDelta).toBe(false);
+    expect(synced.files).toHaveLength(2);
+    expect(synced.files?.find((f) => f.ref.fileId === 'folder_photos')?.parentFolderId).toBeNull();
+    expect(synced.files?.find((f) => f.ref.fileId === 'img_in_folder')?.parentFolderId).toBe(
+      'folder_photos'
+    );
+    expect(localStorage.getItem('ucfm_delta_cursor_v2_404')).toBe('fresh_cursor_2');
+  });
+
+  it('fetches authenticated image preview bytes using Drive Bearer token and caches the object URL', async () => {
+    const prevCreate = URL.createObjectURL;
+    const prevRevoke = URL.revokeObjectURL;
+    let createCalls = 0;
+    URL.createObjectURL = vi.fn(() => {
+      createCalls += 1;
+      return `blob:mock-drive-img-${createCalls}`;
+    });
+    URL.revokeObjectURL = vi.fn();
+
+    const fetchMock = vi.fn().mockImplementation(async () =>
+      new Response(new Blob(['img-bytes'], { type: 'image/jpeg' }), {
+        status: 200,
+        headers: { 'Content-Type': 'image/jpeg' },
+      })
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    try {
+      const acc = makeAccount('GOOGLE_DRIVE', 505);
+      cloudProviderService.storeTokenForAccount(505, {
+        accessToken: 'tok_img_505',
+        grantedScopes: acc.grantedScopes,
+      });
+      const imageFile: CloudFile = {
+        ...makeFile('GOOGLE_DRIVE', 505, 'img_505'),
+        name: 'portrait.jpg',
+        mimeType: 'image/jpeg',
+      };
+
+      const url1 = await cloudProviderService.fetchAuthenticatedImageUrl(acc, imageFile);
+      const url2 = await cloudProviderService.fetchAuthenticatedImageUrl(acc, imageFile);
+      expect(url1).toBe('blob:mock-drive-img-1');
+      expect(url2).toBe('blob:mock-drive-img-1');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledWith(
+        'https://www.googleapis.com/drive/v3/files/img_505?alt=media',
+        expect.objectContaining({
+          headers: { Authorization: 'Bearer tok_img_505' },
+        })
+      );
+    } finally {
+      URL.createObjectURL = prevCreate;
+      URL.revokeObjectURL = prevRevoke;
     }
   });
 });

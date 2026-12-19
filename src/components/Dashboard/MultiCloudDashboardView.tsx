@@ -581,9 +581,12 @@ export const MultiCloudDashboardView: React.FC<MultiCloudDashboardViewProps> = (
                                   await reconnectAccount(acc.localId);
                                   toast.success(`Verified ${acc.displayEmail}`);
                                 } catch (err: unknown) {
-                                  toast.error(
-                                    err instanceof Error ? err.message : 'Reconnect failed'
+                                  toast.info(
+                                    err instanceof Error
+                                      ? err.message
+                                      : `Sign in with ${acc.displayEmail} to reconnect.`
                                   );
+                                  onOpenAddAccount?.();
                                 }
                               }}
                               className="font-medium text-[#B7791F] dark:text-[#E2A83B] hover:underline flex items-center gap-1 cursor-pointer"

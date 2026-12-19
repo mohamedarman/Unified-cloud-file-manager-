@@ -210,7 +210,7 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
         />
 
         {/* Content area: Sidebar + Main router for tablet/desktop, or straight router for mobile */}
-        <div className="flex flex-1 overflow-hidden relative">
+        <div className="flex flex-1 min-h-0 overflow-hidden relative">
           {!isMobileViewport && (
             <Sidebar
               onOpenAddAccount={modalManager.openAddAccount}
@@ -218,7 +218,7 @@ export const DeviceFrameSimulator: React.FC<DeviceFrameSimulatorProps> = ({
             />
           )}
 
-          <main className="flex-1 overflow-y-auto relative flex flex-col">
+          <main className="flex-1 min-h-0 overflow-hidden relative flex flex-col">
             <ViewRouter
               currentTab={currentTab}
               onOpenUpload={modalManager.openUpload}

@@ -56,8 +56,14 @@ export const AccountsCenterView: React.FC<AccountsCenterViewProps> = ({
 
   const handleSyncAll = async () => {
     setIsSyncingAll(true);
-    await syncAllAccounts();
-    setIsSyncingAll(false);
+    try {
+      await syncAllAccounts();
+      toast.success('All connected Gmail Drives synchronized');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'One or more Drive accounts failed to sync');
+    } finally {
+      setIsSyncingAll(false);
+    }
   };
 
   const getRelativeTime = (timestamp: number) => {
@@ -251,7 +257,15 @@ export const AccountsCenterView: React.FC<AccountsCenterViewProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => syncAccount(acc.localId)}
+                        onClick={() => {
+                          void syncAccount(acc.localId).catch((err: unknown) => {
+                            toast.error(
+                              err instanceof Error
+                                ? err.message
+                                : `Sync failed for ${acc.displayEmail}`
+                            );
+                          });
+                        }}
                         disabled={isSyncing}
                         className="h-8 flex items-center gap-1.5 px-3 rounded-md bg-[#FFFFFF] dark:bg-[#192236] border border-[#DCE0EC] dark:border-[#222C42] hover:bg-[#ECEFF6] dark:hover:bg-[#222C42] text-[#16181D] dark:text-[#EEF0F4] text-[12px] font-medium transition-colors duration-150 disabled:opacity-50 cursor-pointer"
                       >
@@ -360,7 +374,12 @@ export const AccountsCenterView: React.FC<AccountsCenterViewProps> = ({
                             await reconnectAccount(acc.localId);
                             toast.success(`Reconnected ${acc.displayEmail}`);
                           } catch (err: unknown) {
-                            toast.error(err instanceof Error ? err.message : 'Reconnect failed');
+                            toast.info(
+                              err instanceof Error
+                                ? err.message
+                                : `Sign in with ${acc.displayEmail} to reconnect.`
+                            );
+                            onOpenAddAccount();
                           }
                         }}
                         className="h-8 px-3 bg-[#C83232] hover:bg-[#A62626] text-white rounded-md text-[12px] font-medium transition-colors cursor-pointer shrink-0"

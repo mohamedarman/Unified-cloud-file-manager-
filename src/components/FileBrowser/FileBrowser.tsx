@@ -24,9 +24,12 @@ import {
   SlidersHorizontal,
   CloudUpload,
   Plus,
+  RefreshCw,
+  AlertTriangle,
 } from 'lucide-react';
 import { useFileManager, SortOption } from '../../context/FileManagerContext';
-import { CloudFile, cacheKey } from '../../types';
+import { AccountState, CloudFile, cacheKey } from '../../types';
+import { cloudProviderService } from '../../services/cloudProviderService';
 import { FileItemCard } from './FileItemCard';
 import { FileItemRow } from './FileItemRow';
 import { EmptyDriveIllustration } from '../common/BrandGraphics';
@@ -39,6 +42,28 @@ interface FileBrowserProps {
   onOpenQuickLook?: (file: CloudFile) => void;
   onOpenMove?: (file: CloudFile) => void;
   onOpenAddAccount?: () => void;
+}
+
+function isDocumentFile(file: CloudFile): boolean {
+  if (file.isFolder) return false;
+  const mime = file.mimeType.toLowerCase();
+  const name = file.name.toLowerCase();
+  return (
+    mime.includes('document') ||
+    mime.includes('sheet') ||
+    mime.includes('pdf') ||
+    mime.includes('presentation') ||
+    mime.includes('text/') ||
+    mime.includes('csv') ||
+    mime.includes('json') ||
+    mime.includes('officedocument') ||
+    mime.includes('msword') ||
+    mime.includes('ms-excel') ||
+    mime.includes('ms-powerpoint') ||
+    mime.includes('opendocument') ||
+    mime.includes('rtf') ||
+    /\.(pdf|docx?|xlsx?|pptx?|txt|md|csv|rtf|odt|ods|odp)$/i.test(name)
+  );
 }
 
 export const FileBrowser: React.FC<FileBrowserProps> = ({
@@ -72,7 +97,32 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
     downloadFile,
     trashFile,
     uploadFile,
+    syncAccount,
+    syncAllAccounts,
+    syncStatuses,
+    setSearchQuery,
   } = useFileManager();
+
+  const [isSyncingBrowser, setIsSyncingBrowser] = useState(false);
+
+  const handleBrowserSync = async () => {
+    if (accounts.length === 0) return;
+    setIsSyncingBrowser(true);
+    try {
+      if (activeAccountId !== 'ALL') {
+        await syncAccount(activeAccountId);
+      } else {
+        await syncAllAccounts();
+      }
+      toast.success('Google Drive files synchronized');
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : 'Failed to synchronize Google Drive files'
+      );
+    } finally {
+      setIsSyncingBrowser(false);
+    }
+  };
 
   // Density control (comfortable vs compact)
   const [density, setDensity] = useState<'comfortable' | 'compact'>(() => {
@@ -210,18 +260,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
   const categoryCounts = useMemo(() => {
     return {
       all: scopedBaseFiles.length,
-      documents: scopedBaseFiles.filter(
-        (f) =>
-          !f.isFolder &&
-          (f.mimeType.includes('document') ||
-            f.mimeType.includes('sheet') ||
-            f.mimeType.includes('pdf') ||
-            f.mimeType.includes('presentation') ||
-            f.mimeType.includes('text/') ||
-            f.mimeType.includes('csv') ||
-            f.mimeType.includes('json') ||
-            f.mimeType.includes('officedocument'))
-      ).length,
+      documents: scopedBaseFiles.filter(isDocumentFile).length,
       images: scopedBaseFiles.filter(
         (f) => !f.isFolder && f.mimeType.startsWith('image/')
       ).length,
@@ -246,17 +285,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
       .filter((file) => {
         if (filterOption === 'folders') return file.isFolder;
         if (filterOption === 'documents') {
-          return (
-            !file.isFolder &&
-            (file.mimeType.includes('document') ||
-              file.mimeType.includes('sheet') ||
-              file.mimeType.includes('pdf') ||
-              file.mimeType.includes('presentation') ||
-              file.mimeType.includes('text/') ||
-              file.mimeType.includes('csv') ||
-              file.mimeType.includes('json') ||
-              file.mimeType.includes('officedocument'))
-          );
+          return isDocumentFile(file);
         }
         if (filterOption === 'images') {
           return !file.isFolder && file.mimeType.startsWith('image/');
@@ -355,13 +384,35 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
     }
   };
 
+  const scopedAccounts = useMemo(
+    () =>
+      activeAccountId === 'ALL'
+        ? accounts
+        : accounts.filter((a) => a.localId === activeAccountId),
+    [accounts, activeAccountId]
+  );
+
+  const isAnySyncing =
+    isSyncingBrowser ||
+    scopedAccounts.some((acc) => syncStatuses[acc.localId]?.status === 'syncing');
+
+  const failingSyncAccount = scopedAccounts.find(
+    (acc) =>
+      acc.state !== AccountState.CONNECTED ||
+      syncStatuses[acc.localId]?.status === 'error' ||
+      !cloudProviderService.hasLiveToken(acc.localId)
+  );
+  const failingSyncError = failingSyncAccount
+    ? syncStatuses[failingSyncAccount.localId]?.errorMessage
+    : undefined;
+
   return (
     <div
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}
       onDrop={handleDrop}
-      className="flex-1 flex flex-col h-full overflow-hidden bg-[#F5F6FA] dark:bg-[#0B101B] transition-colors duration-150 relative"
+      className="flex-1 flex flex-col min-h-0 h-full overflow-hidden bg-[#F5F6FA] dark:bg-[#0B101B] transition-colors duration-150 relative"
     >
       {/* Drag & Drop Visual Overlay */}
       {isDraggingOver && (
@@ -383,7 +434,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
       )}
 
       {/* Top Toolbar */}
-      <div className="bg-[#FFFFFF] dark:bg-[#121928] border-b border-[#DCE0EC] dark:border-[#222C42] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 transition-colors duration-150">
+      <div className="shrink-0 bg-[#FFFFFF] dark:bg-[#121928] border-b border-[#DCE0EC] dark:border-[#222C42] px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 transition-colors duration-150">
         {/* Left: Breadcrumbs / Back navigation */}
         <div className="flex items-center gap-1 text-[13px] text-[#5A606D] dark:text-[#9DA7BB] font-medium">
           {folderHistory.length > 0 && (
@@ -431,7 +482,45 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
         </div>
 
         {/* Right: Actions & View Modes */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          {/* Compact Account Selector for Mobile / Tablet */}
+          {accounts.length > 0 && (
+            <select
+              aria-label="Filter files by Gmail Drive account"
+              value={activeAccountId}
+              onChange={(e) => {
+                const val = e.target.value;
+                setActiveAccountId(val === 'ALL' ? 'ALL' : Number(val));
+              }}
+              className="xl:hidden bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg px-2 py-1.5 text-[12px] text-[#16181D] dark:text-[#EEF0F4] outline-none max-w-[130px] cursor-pointer"
+            >
+              <option value="ALL">All Drives ({accounts.length})</option>
+              {accounts.map((acc) => (
+                <option key={acc.localId} value={acc.localId}>
+                  {acc.badgeLabel}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {/* Live Sync Trigger */}
+          {accounts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => void handleBrowserSync()}
+              disabled={isAnySyncing}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#F5F6FA] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] text-[12px] font-medium transition-colors disabled:opacity-50 cursor-pointer"
+              title="Sync Google Drive files now"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 stroke-[1.5] ${
+                  isAnySyncing ? 'animate-spin text-[#1E4DD8] dark:text-[#5B8DEF]' : 'text-[#5A606D] dark:text-[#9DA7BB]'
+                }`}
+              />
+              <span className="hidden sm:inline">{isAnySyncing ? 'Syncing' : 'Sync'}</span>
+            </button>
+          )}
+
           {/* Quick Gmail Account Switcher when multiple Drives are linked */}
           {accounts.length > 1 && (
             <div className="hidden xl:flex items-center gap-0.5 bg-[#F5F6FA] dark:bg-[#0B101B] p-1 rounded-lg border border-[#DCE0EC] dark:border-[#222C42] text-[12px]">
@@ -538,7 +627,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
       </div>
 
       {/* Quick Filter Bar */}
-      <div className="bg-[#FFFFFF] dark:bg-[#121928] border-b border-[#DCE0EC] dark:border-[#222C42] px-4 sm:px-6 py-2 flex items-center justify-between gap-2 overflow-x-auto transition-colors duration-150">
+      <div className="shrink-0 bg-[#FFFFFF] dark:bg-[#121928] border-b border-[#DCE0EC] dark:border-[#222C42] px-4 sm:px-6 py-2 flex items-center justify-between gap-2 overflow-x-auto transition-colors duration-150">
         <div className="flex items-center gap-1.5 shrink-0">
           <span className="text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB] hidden sm:flex items-center gap-1.5 mr-2">
             <Filter className="w-3.5 h-3.5 stroke-[1.5]" />
@@ -694,37 +783,100 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             </div>
           </div>
         ) : displayedFiles.length === 0 ? (
-          <div className="h-64 flex flex-col items-center justify-center text-[#5A606D] dark:text-[#9DA7BB] text-center">
-            <FileQuestion className="w-10 h-10 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C] mb-2.5" />
-            <p className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-sm">
-              {filterOption !== 'all' ? `No ${filterOption} found` : 'No files in view'}
-            </p>
-            <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1 max-w-sm">
-              {searchQuery
-                ? 'No matching files found across connected accounts.'
-                : filterOption !== 'all'
-                ? `There are no ${filterOption} in this view. Try selecting All or uploading a file.`
-                : currentTab === 'trash'
-                ? 'Trash is empty.'
-                : currentTab === 'starred'
-                ? 'No starred files yet.'
-                : 'This folder is empty. Drag and drop files here, or use Upload.'}
-            </p>
-            {filterOption !== 'all' ? (
-              <button
-                onClick={() => setFilterOption('all')}
-                className="mt-3 px-3.5 py-1.5 text-[12px] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg transition-colors font-medium cursor-pointer"
-              >
-                Show all files
-              </button>
+          <div className="h-72 flex flex-col items-center justify-center text-[#5A606D] dark:text-[#9DA7BB] text-center px-4">
+            {isAnySyncing ? (
+              <>
+                <RefreshCw className="w-8 h-8 stroke-[1.5] text-[#1E4DD8] dark:text-[#5B8DEF] animate-spin mb-2.5" />
+                <p className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                  Syncing files from Google Drive...
+                </p>
+                <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1 max-w-sm">
+                  Fetching your Drive folders, documents, and images.
+                </p>
+              </>
+            ) : failingSyncAccount && currentTab === 'files' && !searchQuery && filterOption === 'all' && currentFolderId === null ? (
+              <>
+                <AlertTriangle className="w-9 h-9 stroke-[1.5] text-[#D97706] dark:text-[#FBBF24] mb-2.5" />
+                <p className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                  Google Drive authorization needed for {failingSyncAccount.badgeLabel}
+                </p>
+                <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1 max-w-sm">
+                  {failingSyncError ||
+                    `Your OAuth token for ${failingSyncAccount.displayEmail} is missing or expired. Reconnect this Gmail Drive to list and preview files.`}
+                </p>
+                <div className="flex flex-wrap gap-2 mt-4 justify-center">
+                  {onOpenAddAccount && (
+                    <button
+                      type="button"
+                      onClick={onOpenAddAccount}
+                      className="flex items-center gap-1.5 px-4 py-2 text-[12px] bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-[#FFFFFF] dark:text-[#0B101B] rounded-lg transition-colors font-medium cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5 stroke-[1.75]" />
+                      <span>Reconnect Gmail Drive</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleBrowserSync()}
+                    className="flex items-center gap-1.5 px-3.5 py-2 text-[12px] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg transition-colors font-medium cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 stroke-[1.5]" />
+                    <span>Retry Sync</span>
+                  </button>
+                </div>
+              </>
             ) : (
-              <button
-                onClick={onOpenUpload}
-                className="mt-3 flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-[#FFFFFF] dark:text-[#0B101B] rounded-lg transition-colors font-medium cursor-pointer"
-              >
-                <Upload className="w-3.5 h-3.5 stroke-[1.75]" />
-                <span>Upload first file</span>
-              </button>
+              <>
+                <FileQuestion className="w-10 h-10 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C] mb-2.5" />
+                <p className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-sm">
+                  {filterOption !== 'all' ? `No ${filterOption} found` : 'No files in view'}
+                </p>
+                <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1 max-w-sm">
+                  {searchQuery
+                    ? 'No matching files found across connected accounts.'
+                    : filterOption !== 'all'
+                    ? `There are no ${filterOption} in this view. Try selecting All or uploading a file.`
+                    : currentTab === 'trash'
+                    ? 'Trash is empty.'
+                    : currentTab === 'starred'
+                    ? 'No starred files yet.'
+                    : 'This folder is empty. Try syncing Google Drive, dragging files here, or using Upload.'}
+                </p>
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="mt-3 px-3.5 py-1.5 text-[12px] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg transition-colors font-medium cursor-pointer"
+                  >
+                    Clear search filter
+                  </button>
+                ) : filterOption !== 'all' ? (
+                  <button
+                    onClick={() => setFilterOption('all')}
+                    className="mt-3 px-3.5 py-1.5 text-[12px] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg transition-colors font-medium cursor-pointer"
+                  >
+                    Show all files
+                  </button>
+                ) : (
+                  <div className="mt-3 flex flex-wrap gap-2 justify-center">
+                    <button
+                      type="button"
+                      onClick={() => void handleBrowserSync()}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] bg-[#FFFFFF] dark:bg-[#121928] hover:bg-[#ECEEF4] dark:hover:bg-[#182236] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg transition-colors font-medium cursor-pointer"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5 stroke-[1.5]" />
+                      <span>Sync Drive now</span>
+                    </button>
+                    <button
+                      onClick={onOpenUpload}
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 text-[12px] bg-[#1E4DD8] hover:bg-[#1940B5] dark:bg-[#5B8DEF] dark:hover:bg-[#4B7EE0] text-[#FFFFFF] dark:text-[#0B101B] rounded-lg transition-colors font-medium cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5 stroke-[1.75]" />
+                      <span>Upload first file</span>
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </div>
         ) : viewMode === 'grid' ? (

@@ -16,6 +16,7 @@ import {
 import { CloudFile } from '../../types';
 import { getFileTypeDetails } from './FileIcon';
 import { humanReadableBytes } from '../../utils/formatters';
+import { DriveImage } from '../common/DriveImage';
 
 interface FilePreviewPaneProps {
   file: CloudFile;
@@ -64,7 +65,8 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
   };
 
   const isImage =
-    (meta.category === 'image' && Boolean(file.contentDataUrl || file.thumbnailLink)) ||
+    meta.category === 'image' ||
+    file.mimeType.startsWith('image/') ||
     Boolean(file.thumbnailLink);
   const isPdf = meta.category === 'pdf';
   const isAudio = meta.category === 'audio';
@@ -77,9 +79,8 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
     file.mimeType.includes('text') ||
     file.mimeType.includes('json');
 
-  const imageSrc = file.contentDataUrl || file.thumbnailLink;
   const hasRealPreviewData =
-    (isImage && Boolean(imageSrc)) ||
+    isImage ||
     (isAudio && Boolean(file.contentDataUrl)) ||
     (isVideo && Boolean(file.contentDataUrl)) ||
     (isPdf && Boolean(file.contentDataUrl)) ||
@@ -108,7 +109,7 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
 
         {/* Action Controls */}
         <div className="flex items-center gap-1">
-          {isImage && Boolean(imageSrc) && (
+          {isImage && (
             <>
               <div className="flex items-center gap-0.5 bg-[#ffffff] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-md p-0.5 text-[#5A606D] dark:text-[#9DA7BB]">
                 <button
@@ -180,16 +181,29 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
         }`}
       >
         {/* 1. REAL IMAGE PREVIEW */}
-        {isImage && imageSrc && (
+        {isImage && (
           <div className="w-full h-full flex items-center justify-center overflow-hidden">
-            <img
-              src={imageSrc}
+            <DriveImage
+              file={file}
               alt={file.name}
+              preferFullRes
+              loading="eager"
               style={{
                 transform: `scale(${zoom / 100}) rotate(${rotation}deg)`,
                 transition: 'transform 0.15s ease-out',
               }}
               className="max-h-full max-w-full object-contain rounded-lg"
+              fallback={
+                <div className="text-center p-6 space-y-2">
+                  <div className="w-12 h-12 rounded-xl mx-auto flex items-center justify-center border border-[#DCE0EC] dark:border-[#222C42] bg-[#ffffff] dark:bg-[#121928]">
+                    <FileText className="w-6 h-6 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
+                  </div>
+                  <p className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">{file.name}</p>
+                  <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] max-w-xs mx-auto leading-relaxed">
+                    Image preview unavailable. Reconnect this Gmail Drive or download the file to inspect it.
+                  </p>
+                </div>
+              }
             />
           </div>
         )}

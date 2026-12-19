@@ -62,11 +62,22 @@ export class OAuthPendingExternalFlowError extends Error {
   }
 }
 
+export class OAuthSessionExpiredError extends Error {
+  public readonly isSessionExpired = true;
+  constructor(message: string) {
+    super(message);
+    this.name = 'OAuthSessionExpiredError';
+  }
+}
+
 const TOKEN_STORAGE_PREFIX = 'ucfm_oauth_token_v2_';
 const DELTA_TOKEN_PREFIX = 'ucfm_delta_cursor_v2_';
 const PKCE_STATE_KEY = 'ucfm_pkce_state_v1';
 const FIREBASE_LOGIN_PKCE_STATE_KEY = 'ucfm_firebase_login_pkce_v1';
 const ANDROID_OAUTH_REDIRECT_URI = 'com.unifiedcloud.filemanager:/oauth2redirect';
+const MAX_DRIVE_INDEX_ITEMS = 500;
+const MAX_IMAGE_CACHE_ENTRIES = 120;
+const MAX_CONCURRENT_IMAGE_FETCHES = 4;
 
 /**
  * Computes real capabilities for a Google Drive OAuth credential and scope grant.
@@ -213,6 +224,174 @@ function mapDriveFileItem(
 
 class CloudProviderService {
   private tokensByAccount = new Map<LocalAccountId, StoredTokenEntry>();
+  private rootFolderIdsByAccount = new Map<LocalAccountId, string>();
+  private imageBlobUrlCache = new Map<string, string>();
+  private imageFetchInFlight = new Map<string, Promise<string | null>>();
+  private activeImageFetches = 0;
+  private imageFetchWaiters: Array<() => void> = [];
+
+  private savePkceState(storageKey: string, payload: unknown): void {
+    const serialized = JSON.stringify(payload);
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        sessionStorage.setItem(storageKey, serialized);
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(
+          `${storageKey}_backup`,
+          JSON.stringify({ payload, savedAt: Date.now() })
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+  }
+
+  private readPkceStateRaw(storageKey: string): string | null {
+    if (typeof sessionStorage !== 'undefined') {
+      const fromSession = sessionStorage.getItem(storageKey);
+      if (fromSession) return fromSession;
+    }
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const rawBackup = localStorage.getItem(`${storageKey}_backup`);
+        if (rawBackup) {
+          const parsed = JSON.parse(rawBackup) as { payload?: unknown; savedAt?: number };
+          const maxAgeMs = 15 * 60 * 1000;
+          if (parsed?.payload && (!parsed.savedAt || Date.now() - parsed.savedAt < maxAgeMs)) {
+            return JSON.stringify(parsed.payload);
+          }
+          localStorage.removeItem(`${storageKey}_backup`);
+        }
+      } catch {
+        // ignore parse errors
+      }
+    }
+    return null;
+  }
+
+  private clearPkceState(storageKey: string): void {
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        sessionStorage.removeItem(storageKey);
+      } catch {
+        // ignore
+      }
+    }
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.removeItem(`${storageKey}_backup`);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private async withImageFetchSlot<T>(task: () => Promise<T>): Promise<T> {
+    if (this.activeImageFetches >= MAX_CONCURRENT_IMAGE_FETCHES) {
+      await new Promise<void>((resolve) => {
+        this.imageFetchWaiters.push(resolve);
+      });
+    }
+    this.activeImageFetches += 1;
+    try {
+      return await task();
+    } finally {
+      this.activeImageFetches = Math.max(0, this.activeImageFetches - 1);
+      const next = this.imageFetchWaiters.shift();
+      if (next) next();
+    }
+  }
+
+  public getCachedImageUrl(file: CloudFile): string | null {
+    if (file.contentDataUrl) return file.contentDataUrl;
+    const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
+    return this.imageBlobUrlCache.get(key) ?? null;
+  }
+
+  public clearCachedImageUrlsForAccount(accountId: LocalAccountId): void {
+    const prefix = `GOOGLE_DRIVE:${accountId}:`;
+    for (const [key, url] of this.imageBlobUrlCache.entries()) {
+      if (key.startsWith(prefix)) {
+        if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function' && url.startsWith('blob:')) {
+          URL.revokeObjectURL(url);
+        }
+        this.imageBlobUrlCache.delete(key);
+      }
+    }
+  }
+
+  public async fetchAuthenticatedImageUrl(
+    account: AccountRef | undefined,
+    file: CloudFile,
+    options?: { maxBytes?: number }
+  ): Promise<string | null> {
+    if (file.contentDataUrl) return file.contentDataUrl;
+    if (!account || !file.mimeType.startsWith('image/')) return null;
+
+    const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
+    const cached = this.imageBlobUrlCache.get(key);
+    if (cached) {
+      // Refresh LRU ordering
+      this.imageBlobUrlCache.delete(key);
+      this.imageBlobUrlCache.set(key, cached);
+      return cached;
+    }
+
+    if (
+      options?.maxBytes &&
+      typeof file.sizeBytes === 'number' &&
+      file.sizeBytes > options.maxBytes
+    ) {
+      return null;
+    }
+
+    const existingInFlight = this.imageFetchInFlight.get(key);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
+
+    const fetchPromise = this.withImageFetchSlot(async () => {
+      try {
+        const res = await this.fetchWithAuthRetry(account, (token) => ({
+          url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.ref.fileId)}?alt=media`,
+          init: { headers: { Authorization: `Bearer ${token}` } },
+        }));
+        if (!res || !res.ok) {
+          return null;
+        }
+        const blob = await res.blob();
+        if (!blob || blob.size === 0) return null;
+        if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+          return null;
+        }
+        const objectUrl = URL.createObjectURL(blob);
+        if (this.imageBlobUrlCache.size >= MAX_IMAGE_CACHE_ENTRIES) {
+          const oldestKey = this.imageBlobUrlCache.keys().next().value;
+          if (oldestKey) {
+            const oldestUrl = this.imageBlobUrlCache.get(oldestKey);
+            if (oldestUrl && oldestUrl.startsWith('blob:')) {
+              URL.revokeObjectURL(oldestUrl);
+            }
+            this.imageBlobUrlCache.delete(oldestKey);
+          }
+        }
+        this.imageBlobUrlCache.set(key, objectUrl);
+        return objectUrl;
+      } catch {
+        return null;
+      } finally {
+        this.imageFetchInFlight.delete(key);
+      }
+    });
+
+    this.imageFetchInFlight.set(key, fetchPromise);
+    return fetchPromise;
+  }
 
   public storeTokenForAccount(accountId: LocalAccountId, entry: StoredTokenEntry): void {
     const normalized: StoredTokenEntry = { ...entry, provider: 'GOOGLE_DRIVE' };
@@ -452,13 +631,7 @@ class CloudProviderService {
           scopes: requestedScopes,
           state,
         };
-        if (typeof sessionStorage !== 'undefined') {
-          try {
-            sessionStorage.setItem(PKCE_STATE_KEY, JSON.stringify(pkcePayload));
-          } catch {
-            // ignore
-          }
-        }
+        this.savePkceState(PKCE_STATE_KEY, pkcePayload);
 
         const authUrl = this.buildPkceAuthorizationUrl(
           clientId,
@@ -523,16 +696,7 @@ class CloudProviderService {
         ? bridgeCaps.oauthRedirectUri
         : ANDROID_OAUTH_REDIRECT_URI;
 
-    if (typeof sessionStorage !== 'undefined') {
-      try {
-        sessionStorage.setItem(
-          FIREBASE_LOGIN_PKCE_STATE_KEY,
-          JSON.stringify({ verifier, redirectUri, state })
-        );
-      } catch {
-        // ignore storage errors
-      }
-    }
+    this.savePkceState(FIREBASE_LOGIN_PKCE_STATE_KEY, { verifier, redirectUri, state });
 
     const authUrl = this.buildPkceAuthorizationUrl(
       clientId,
@@ -553,8 +717,8 @@ class CloudProviderService {
   private consumePendingPkceCallback<T extends { verifier: string; redirectUri: string; state: string }>(
     storageKey: string
   ): { code: string; saved: T } | null {
-    if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') return null;
-    const rawState = sessionStorage.getItem(storageKey);
+    if (typeof window === 'undefined') return null;
+    const rawState = this.readPkceStateRaw(storageKey);
     if (!rawState) return null;
 
     let callbackUrlString: string | null = null;
@@ -579,7 +743,7 @@ class CloudProviderService {
     const url = new URL(callbackUrlString);
     const oauthError = url.searchParams.get('error');
     if (oauthError) {
-      sessionStorage.removeItem(storageKey);
+      this.clearPkceState(storageKey);
       throw new Error(`OAuth consent failed: ${url.searchParams.get('error_description') || oauthError}`);
     }
 
@@ -589,11 +753,11 @@ class CloudProviderService {
     const saved = JSON.parse(rawState) as T;
     const returnedState = url.searchParams.get('state');
     if (returnedState && saved.state && returnedState !== saved.state) {
-      sessionStorage.removeItem(storageKey);
+      this.clearPkceState(storageKey);
       throw new Error('OAuth state mismatch rejected for security.');
     }
 
-    sessionStorage.removeItem(storageKey);
+    this.clearPkceState(storageKey);
     if (window.location.search.includes('code=')) {
       window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
     }
@@ -631,7 +795,7 @@ class CloudProviderService {
     account: VerifiedProviderAccount;
     badgeLabel: string;
   } | null> {
-    if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(FIREBASE_LOGIN_PKCE_STATE_KEY)) {
+    if (this.readPkceStateRaw(FIREBASE_LOGIN_PKCE_STATE_KEY)) {
       return null;
     }
     const callback = this.consumePendingPkceCallback<PendingPkceState>(PKCE_STATE_KEY);
@@ -826,6 +990,54 @@ class CloudProviderService {
     };
   }
 
+  private async queryDriveFilesPaginated(
+    account: AccountRef,
+    query: string,
+    isRootListing: boolean,
+    maxPages = 5
+  ): Promise<CloudFile[] | null> {
+    const q = encodeURIComponent(query);
+    const fields = encodeURIComponent(
+      'nextPageToken,files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,trashed,starred,ownedByMe,shared)'
+    );
+    const collected: CloudFile[] = [];
+    let pageToken: string | undefined;
+
+    for (let page = 0; page < maxPages; page += 1) {
+      const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+      const res = await this.fetchWithAuthRetry(account, (token) => ({
+        url: `https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=100&corpora=user&spaces=drive&includeItemsFromAllDrives=true&supportsAllDrives=true&orderBy=folder,modifiedTime desc&fields=${fields}${pageParam}`,
+        init: { headers: { Authorization: `Bearer ${token}` } },
+      }));
+      if (!res) {
+        return page === 0 ? null : collected;
+      }
+      if (res.status === 401) {
+        throw new OAuthSessionExpiredError(
+          `Google Drive OAuth session expired for ${account.displayEmail}. Reconnect this Gmail Drive.`
+        );
+      }
+      if (!res.ok) {
+        throw new Error(`Google Drive listFiles failed (HTTP ${res.status})`);
+      }
+      const data = await res.json();
+      const rawFiles = Array.isArray(data?.files) ? data.files : [];
+      for (const item of rawFiles as Array<Record<string, unknown>>) {
+        if (isRootListing && Array.isArray(item.parents) && item.parents[0]) {
+          this.rootFolderIdsByAccount.set(account.localId, String(item.parents[0]));
+        }
+        collected.push(mapDriveFileItem(account.localId, item, isRootListing));
+      }
+      const next = typeof data?.nextPageToken === 'string' ? data.nextPageToken : '';
+      if (!next || collected.length >= MAX_DRIVE_INDEX_ITEMS) {
+        break;
+      }
+      pageToken = next;
+    }
+
+    return collected;
+  }
+
   public async listRemoteFiles(
     account: AccountRef,
     parentFolderId: string | null = null
@@ -833,24 +1045,46 @@ class CloudProviderService {
     const parentClause = parentFolderId
       ? `'${parentFolderId.replace(/'/g, "\\'")}' in parents`
       : `'root' in parents`;
-    const q = encodeURIComponent(`${parentClause} and trashed = false`);
-    const fields = encodeURIComponent(
-      'files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,trashed,starred,ownedByMe,shared)'
+    return this.queryDriveFilesPaginated(
+      account,
+      `${parentClause} and trashed = false`,
+      parentFolderId === null,
+      5
     );
+  }
 
-    const res = await this.fetchWithAuthRetry(account, (token) => ({
-      url: `https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=100&corpora=user&spaces=drive&fields=${fields}`,
-      init: { headers: { Authorization: `Bearer ${token}` } },
-    }));
-    if (!res) return null;
-    if (!res.ok) {
-      throw new Error(`Google Drive listFiles failed (HTTP ${res.status})`);
+  /**
+   * Indexes root items (normalized to `parentFolderId: null`) plus subfolder/media items
+   * across the connected Google Drive so both Files and Media Gallery populate immediately.
+   */
+  public async listFullAccountDriveIndex(account: AccountRef): Promise<CloudFile[] | null> {
+    const [rootFiles, allDriveFiles] = await Promise.all([
+      this.listRemoteFiles(account, null),
+      this.queryDriveFilesPaginated(account, 'trashed = false', false, 5),
+    ]);
+
+    if (!rootFiles && !allDriveFiles) {
+      return null;
     }
-    const data = await res.json();
-    const rawFiles = Array.isArray(data?.files) ? data.files : [];
-    return rawFiles.map((item: Record<string, unknown>) =>
-      mapDriveFileItem(account.localId, item, parentFolderId === null)
-    );
+
+    const mergedById = new Map<string, CloudFile>();
+    const knownRootId = this.rootFolderIdsByAccount.get(account.localId);
+
+    for (const f of rootFiles || []) {
+      mergedById.set(f.ref.fileId, f);
+    }
+    for (const f of allDriveFiles || []) {
+      if (!mergedById.has(f.ref.fileId)) {
+        const normalizedParent =
+          knownRootId && f.parentFolderId === knownRootId ? null : f.parentFolderId;
+        mergedById.set(f.ref.fileId, {
+          ...f,
+          parentFolderId: normalizedParent,
+        });
+      }
+    }
+
+    return Array.from(mergedById.values());
   }
 
   public async fetchRevisions(account: AccountRef, file: CloudFile): Promise<FileRevision[]> {
@@ -880,7 +1114,10 @@ class CloudProviderService {
     });
   }
 
-  public async syncAccountDelta(account: AccountRef): Promise<{
+  public async syncAccountDelta(
+    account: AccountRef,
+    options?: { forceFullSync?: boolean }
+  ): Promise<{
     latencyMs: number;
     files: CloudFile[] | null;
     changedFiles: CloudFile[];
@@ -891,36 +1128,35 @@ class CloudProviderService {
     const started = performance.now();
     const token = await this.ensureValidToken(account);
     if (!token) {
-      return {
-        latencyMs: Math.max(1, Math.round(performance.now() - started)),
-        files: null,
-        changedFiles: [],
-        removedFileIds: [],
-        isIncrementalDelta: false,
-        quota: null,
-      };
+      throw new OAuthSessionExpiredError(
+        `OAuth session for ${account.displayEmail} is missing or expired. Reconnect this Gmail Drive to sync files.`
+      );
     }
 
     const cursorKey = `${DELTA_TOKEN_PREFIX}${account.localId}`;
-    const savedCursor = typeof localStorage !== 'undefined' ? localStorage.getItem(cursorKey) : null;
+    const savedCursor =
+      !options?.forceFullSync && typeof localStorage !== 'undefined'
+        ? localStorage.getItem(cursorKey)
+        : null;
 
     if (!savedCursor) {
-      const [startRes, remoteRootFiles, liveQuota] = await Promise.all([
-        fetch('https://www.googleapis.com/drive/v3/changes/startPageToken', {
-          headers: { Authorization: `Bearer ${token}` },
-        }),
-        this.listRemoteFiles(account, null),
+      const [startRes, remoteFullFiles, liveQuota] = await Promise.all([
+        this.fetchWithAuthRetry(account, (activeToken) => ({
+          url: 'https://www.googleapis.com/drive/v3/changes/startPageToken',
+          init: { headers: { Authorization: `Bearer ${activeToken}` } },
+        })),
+        this.listFullAccountDriveIndex(account),
         this.fetchLiveQuota(account),
       ]);
-      if (startRes.ok) {
+      if (startRes?.ok) {
         const startData = await startRes.json();
-        if (startData?.startPageToken) {
+        if (startData?.startPageToken && typeof localStorage !== 'undefined') {
           localStorage.setItem(cursorKey, String(startData.startPageToken));
         }
       }
       return {
         latencyMs: Math.max(1, Math.round(performance.now() - started)),
-        files: remoteRootFiles,
+        files: remoteFullFiles,
         changedFiles: [],
         removedFileIds: [],
         isIncrementalDelta: false,
@@ -932,17 +1168,24 @@ class CloudProviderService {
       'nextPageToken,newStartPageToken,changes(fileId,removed,file(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,trashed,starred,ownedByMe,shared))'
     );
     const [changesRes, liveQuota] = await Promise.all([
-      fetch(
-        `https://www.googleapis.com/drive/v3/changes?pageToken=${encodeURIComponent(savedCursor)}&spaces=drive&includeItemsFromAllDrives=false&fields=${changeFields}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      ),
+      this.fetchWithAuthRetry(account, (activeToken) => ({
+        url: `https://www.googleapis.com/drive/v3/changes?pageToken=${encodeURIComponent(savedCursor)}&spaces=drive&includeItemsFromAllDrives=true&supportsAllDrives=true&fields=${changeFields}`,
+        init: { headers: { Authorization: `Bearer ${activeToken}` } },
+      })),
       this.fetchLiveQuota(account),
     ]);
 
+    if (changesRes?.status === 401) {
+      throw new OAuthSessionExpiredError(
+        `Google Drive OAuth session expired for ${account.displayEmail}. Reconnect this Gmail Drive.`
+      );
+    }
+
     const changedFiles: CloudFile[] = [];
     const removedFileIds: string[] = [];
+    const knownRootId = this.rootFolderIdsByAccount.get(account.localId);
 
-    if (changesRes.ok) {
+    if (changesRes?.ok) {
       const changesData = await changesRes.json();
       const rawChanges = Array.isArray(changesData?.changes) ? changesData.changes : [];
       for (const ch of rawChanges as Array<{
@@ -953,11 +1196,15 @@ class CloudProviderService {
         if (ch.removed) {
           if (ch.fileId) removedFileIds.push(String(ch.fileId));
         } else if (ch.file?.id) {
-          changedFiles.push(mapDriveFileItem(account.localId, ch.file));
+          const mapped = mapDriveFileItem(account.localId, ch.file);
+          if (knownRootId && mapped.parentFolderId === knownRootId) {
+            mapped.parentFolderId = null;
+          }
+          changedFiles.push(mapped);
         }
       }
       const nextToken = changesData?.newStartPageToken || changesData?.nextPageToken;
-      if (nextToken) {
+      if (nextToken && typeof localStorage !== 'undefined') {
         localStorage.setItem(cursorKey, String(nextToken));
       }
       return {
@@ -970,16 +1217,30 @@ class CloudProviderService {
       };
     }
 
-    // Fallback: cursor expired (e.g. 410 Gone); re-anchor on root and startPageToken
+    // Fallback: cursor expired (e.g. 410 Gone); re-anchor on full Drive index and startPageToken
     try {
-      localStorage.removeItem(cursorKey);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.removeItem(cursorKey);
+      }
     } catch {
       // ignore
     }
-    const remoteRootFiles = await this.listRemoteFiles(account, null);
+    const [startRes, remoteFullFiles] = await Promise.all([
+      this.fetchWithAuthRetry(account, (activeToken) => ({
+        url: 'https://www.googleapis.com/drive/v3/changes/startPageToken',
+        init: { headers: { Authorization: `Bearer ${activeToken}` } },
+      })),
+      this.listFullAccountDriveIndex(account),
+    ]);
+    if (startRes?.ok) {
+      const startData = await startRes.json();
+      if (startData?.startPageToken && typeof localStorage !== 'undefined') {
+        localStorage.setItem(cursorKey, String(startData.startPageToken));
+      }
+    }
     return {
       latencyMs: Math.max(1, Math.round(performance.now() - started)),
-      files: remoteRootFiles,
+      files: remoteFullFiles,
       changedFiles: [],
       removedFileIds: [],
       isIncrementalDelta: false,
@@ -1125,6 +1386,8 @@ class CloudProviderService {
   public async revokeAccountToken(account: AccountRef): Promise<void> {
     const token = this.getTokenForAccount(account.localId);
     this.tokensByAccount.delete(account.localId);
+    this.rootFolderIdsByAccount.delete(account.localId);
+    this.clearCachedImageUrlsForAccount(account.localId);
     try {
       sessionStorage.removeItem(`${TOKEN_STORAGE_PREFIX}${account.localId}`);
       localStorage.removeItem(`${DELTA_TOKEN_PREFIX}${account.localId}`);

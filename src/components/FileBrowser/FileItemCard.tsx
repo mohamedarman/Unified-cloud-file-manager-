@@ -4,6 +4,7 @@ import { CloudFile, cacheKey } from '../../types';
 import { useFileManager } from '../../context/FileManagerContext';
 import { FileIcon, getFileTypeDetails } from './FileIcon';
 import { AccountBadge } from './AccountBadge';
+import { DriveImage } from '../common/DriveImage';
 import { humanReadableBytes, formatShortDate } from '../../utils/formatters';
 
 interface FileItemCardProps {
@@ -32,11 +33,15 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
       onClick={(e) => {
         if (e.shiftKey || e.metaKey || e.ctrlKey) {
           toggleSelectFile(key);
+        } else if (file.isFolder) {
+          onDoubleClick(file);
         } else {
           onOpenDetails(file);
         }
       }}
-      onDoubleClick={() => onDoubleClick(file)}
+      onDoubleClick={() => {
+        if (!file.isFolder) onDoubleClick(file);
+      }}
       className={`group relative bg-[#FFFFFF] dark:bg-[#121928] rounded-xl border transition-colors duration-150 p-3 flex flex-col justify-between cursor-pointer select-none ${
         isSelected
           ? 'border-[#1E4DD8] dark:border-[#5B8DEF] bg-[#EFF4FF] dark:bg-[#182236]'
@@ -78,12 +83,25 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
 
       {/* Preview Box — nested radius = outer(12) - pad(4) => 8px (rounded-lg) */}
       <div className="relative h-28 flex items-center justify-center my-1 rounded-lg overflow-hidden border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B]">
-        {file.thumbnailLink ? (
-          <img
-            src={file.thumbnailLink}
+        {!file.isFolder && (file.thumbnailLink || file.contentDataUrl || file.mimeType.startsWith('image/')) ? (
+          <DriveImage
+            file={file}
             alt={file.name}
             className="w-full h-full object-cover"
             loading="lazy"
+            fallback={
+              <div className="flex flex-col items-center justify-center gap-1.5">
+                <FileIcon
+                  mimeType={file.mimeType}
+                  fileName={file.name}
+                  isFolder={file.isFolder}
+                  className="w-9 h-9"
+                />
+                <span className="text-[12px] font-mono text-[#5A606D] dark:text-[#9DA7BB]">
+                  {fileMeta.badgeText}
+                </span>
+              </div>
+            }
           />
         ) : (
           <div className="flex flex-col items-center justify-center gap-1.5">

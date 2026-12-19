@@ -141,8 +141,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         shortcut: '⌘R',
         action: () => {
           onClose();
-          syncAllAccounts();
-          toast.success('Sync triggered for all connected Gmail Drive accounts');
+          void syncAllAccounts()
+            .then(() => {
+              toast.success('All connected Gmail Drive accounts synchronized');
+            })
+            .catch((err: unknown) => {
+              toast.error(
+                err instanceof Error ? err.message : 'One or more Drive accounts failed to sync'
+              );
+            });
         },
       },
       {

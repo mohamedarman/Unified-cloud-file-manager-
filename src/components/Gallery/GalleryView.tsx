@@ -5,6 +5,7 @@ import { CloudFile, cacheKey } from '../../types';
 import { AccountBadge } from '../FileBrowser/AccountBadge';
 import { getDateGroup, formatDuration } from '../../utils/formatters';
 import { MediaLightbox } from './MediaLightbox';
+import { DriveImage } from '../common/DriveImage';
 
 export const GalleryView: React.FC = () => {
   const { files, activeAccountId } = useFileManager();
@@ -94,28 +95,36 @@ export const GalleryView: React.FC = () => {
                   return (
                     <div
                       key={cacheKey(file.ref)}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setLightboxIndex(globalIndex)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setLightboxIndex(globalIndex);
+                        }
+                      }}
+                      aria-label={`Open ${file.name} in lightbox`}
                       className="group relative aspect-square rounded-xl overflow-hidden bg-[#ECEEF4] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] cursor-pointer hover:border-[#1E4DD8] dark:hover:border-[#5B8DEF] transition-colors duration-150"
                     >
-                      {file.thumbnailLink ? (
-                        <img
-                          src={file.thumbnailLink}
-                          alt={file.name}
-                          className="w-full h-full object-cover"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-3 text-[#737373] dark:text-[#85858b]">
-                          {isVideo ? (
-                            <Play className="w-7 h-7 stroke-[1.5] mb-1.5" />
-                          ) : (
-                            <ImageIcon className="w-7 h-7 stroke-[1.5] mb-1.5" />
-                          )}
-                          <span className="text-[12px] text-center truncate w-full px-2">
-                            {file.name}
-                          </span>
-                        </div>
-                      )}
+                      <DriveImage
+                        file={file}
+                        alt={file.name}
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                        fallback={
+                          <div className="w-full h-full flex flex-col items-center justify-center p-3 text-[#737373] dark:text-[#85858b]">
+                            {isVideo ? (
+                              <Play className="w-7 h-7 stroke-[1.5] mb-1.5" />
+                            ) : (
+                              <ImageIcon className="w-7 h-7 stroke-[1.5] mb-1.5" />
+                            )}
+                            <span className="text-[12px] text-center truncate w-full px-2">
+                              {file.name}
+                            </span>
+                          </div>
+                        }
+                      />
 
                       {/* Video indicator badge */}
                       {isVideo && (
@@ -131,7 +140,7 @@ export const GalleryView: React.FC = () => {
                       </div>
 
                       {/* Hover Overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-2.5 text-white">
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-2.5 text-white">
                         <span className="text-[12px] font-medium truncate">
                           {file.name}
                         </span>
