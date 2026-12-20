@@ -169,6 +169,10 @@ interface FileManagerContextType {
   syncStatuses: Record<LocalAccountId, ProviderSyncStatus>;
   syncAccount: (accountId: LocalAccountId) => Promise<void>;
   syncAllAccounts: () => Promise<void>;
+  updateFileMediaMetadata: (
+    ref: FileRef,
+    patch: Partial<Pick<CloudFile, 'thumbnailLink' | 'durationSeconds' | 'dimensions'>>
+  ) => void;
 
   auditLogs: AuditLogEntry[];
   addAuditLog: (
@@ -2390,12 +2394,57 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       const sessionKey = `${userId}:${acc.localId}`;
       if (autoSyncedAccountsRef.current.has(sessionKey)) return;
       const accountHasFiles = filesRef.current.some((f) => f.ref.accountId === acc.localId);
-      if (!accountHasFiles && cloudProviderService.hasLiveToken(acc.localId)) {
+      const schemaCurrent = cloudProviderService.isIndexSchemaCurrent(acc.localId);
+      if ((!accountHasFiles || !schemaCurrent) && cloudProviderService.hasLiveToken(acc.localId)) {
         autoSyncedAccountsRef.current.add(sessionKey);
         void syncAccount(acc.localId).catch(() => {});
       }
     });
   }, [hydratedUserId, userId, accounts, syncAccount]);
+
+  const updateFileMediaMetadata = useCallback(
+    (
+      ref: FileRef,
+      patch: Partial<Pick<CloudFile, 'thumbnailLink' | 'durationSeconds' | 'dimensions'>>
+    ) => {
+      const targetKey = cacheKey(ref);
+      setFiles((prev) => {
+        let changed = false;
+        const next = prev.map((f) => {
+          if (cacheKey(f.ref) !== targetKey) return f;
+          const nextThumb = patch.thumbnailLink ?? f.thumbnailLink;
+          const nextDur = patch.durationSeconds ?? f.durationSeconds;
+          const nextDim = patch.dimensions ?? f.dimensions;
+          if (
+            nextThumb === f.thumbnailLink &&
+            nextDur === f.durationSeconds &&
+            nextDim?.width === f.dimensions?.width &&
+            nextDim?.height === f.dimensions?.height
+          ) {
+            return f;
+          }
+          changed = true;
+          return {
+            ...f,
+            thumbnailLink: nextThumb,
+            durationSeconds: nextDur,
+            dimensions: nextDim,
+          };
+        });
+        return changed ? next : prev;
+      });
+      setInspectedFile((curr) => {
+        if (!curr || cacheKey(curr.ref) !== targetKey) return curr;
+        return {
+          ...curr,
+          thumbnailLink: patch.thumbnailLink ?? curr.thumbnailLink,
+          durationSeconds: patch.durationSeconds ?? curr.durationSeconds,
+          dimensions: patch.dimensions ?? curr.dimensions,
+        };
+      });
+    },
+    []
+  );
 
   const syncAllAccounts = async () => {
     const results = await Promise.allSettled(accounts.map((acc) => syncAccount(acc.localId)));
@@ -2476,6 +2525,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         syncStatuses,
         syncAccount,
         syncAllAccounts,
+        updateFileMediaMetadata,
         auditLogs,
         addAuditLog,
         clearAuditLogs,

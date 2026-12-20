@@ -17,6 +17,7 @@ import { CloudFile } from '../../types';
 import { getFileTypeDetails } from './FileIcon';
 import { humanReadableBytes } from '../../utils/formatters';
 import { DriveImage } from '../common/DriveImage';
+import { DriveVideoPlayer } from '../common/DriveVideoPlayer';
 
 interface FilePreviewPaneProps {
   file: CloudFile;
@@ -64,14 +65,16 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const isImage =
-    meta.category === 'image' ||
-    file.mimeType.startsWith('image/') ||
-    Boolean(file.thumbnailLink);
+  const isVideo = meta.category === 'video' || file.mimeType.startsWith('video/');
+  const isAudio = meta.category === 'audio' || file.mimeType.startsWith('audio/');
   const isPdf = meta.category === 'pdf';
-  const isAudio = meta.category === 'audio';
-  const isVideo = meta.category === 'video';
   const isSpreadsheet = meta.category === 'spreadsheet';
+  const isImage =
+    !isVideo &&
+    !isAudio &&
+    (meta.category === 'image' ||
+      file.mimeType.startsWith('image/') ||
+      Boolean(file.thumbnailLink));
   const isTextOrCode =
     meta.category === 'document' ||
     meta.category === 'code' ||
@@ -81,8 +84,8 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
 
   const hasRealPreviewData =
     isImage ||
+    isVideo ||
     (isAudio && Boolean(file.contentDataUrl)) ||
-    (isVideo && Boolean(file.contentDataUrl)) ||
     (isPdf && Boolean(file.contentDataUrl)) ||
     (isSpreadsheet && Boolean(parsedCsvRows)) ||
     (isTextOrCode && Boolean(realTextContent));
@@ -198,7 +201,6 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
                   <div className="w-12 h-12 rounded-xl mx-auto flex items-center justify-center border border-[#DCE0EC] dark:border-[#222C42] bg-[#ffffff] dark:bg-[#121928]">
                     <FileText className="w-6 h-6 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
                   </div>
-                  <p className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">{file.name}</p>
                   <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] max-w-xs mx-auto leading-relaxed">
                     Image preview unavailable. Reconnect this Gmail Drive or download the file to inspect it.
                   </p>
@@ -322,12 +324,10 @@ export const FilePreviewPane: React.FC<FilePreviewPaneProps> = ({ file }) => {
         )}
 
         {/* 6. REAL VIDEO PREVIEW */}
-        {isVideo && file.contentDataUrl && (
-          <video
-            controls
-            src={file.contentDataUrl}
-            className="max-h-full max-w-full rounded-lg"
-          />
+        {isVideo && (
+          <div className="w-full h-full flex items-center justify-center">
+            <DriveVideoPlayer file={file} compact />
+          </div>
         )}
 
         {/* HONEST UNAVAILABLE STATE WHEN BYTES ARE NOT CACHED LOCALLY */}

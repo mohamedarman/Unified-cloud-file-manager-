@@ -7,17 +7,16 @@ import {
   Star,
   Info,
   Trash2,
-  ExternalLink,
-  Play,
+  Image as ImageIcon,
 } from 'lucide-react';
 import { CloudFile, cacheKey } from '../../types';
 import { useFileManager } from '../../context/FileManagerContext';
 import { AccountBadge } from '../FileBrowser/AccountBadge';
 import { DriveImage } from '../common/DriveImage';
+import { DriveVideoPlayer } from '../common/DriveVideoPlayer';
 import {
   humanReadableBytes,
   formatDate,
-  formatDuration,
 } from '../../utils/formatters';
 
 interface MediaLightboxProps {
@@ -140,39 +139,10 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
         {/* Media Content */}
         <div className="max-h-full max-w-full flex items-center justify-center">
           {isVideo ? (
-            <div className="relative flex flex-col items-center">
-              <DriveImage
-                file={currentMedia}
-                alt={currentMedia.name}
-                className="max-h-[75vh] max-w-[85vw] object-contain rounded-lg shadow-2xl"
-                loading="eager"
-                fallback={
-                  <div className="w-[70vw] max-w-md h-64 rounded-lg bg-slate-900 border border-white/10 flex flex-col items-center justify-center text-white/60 gap-2">
-                    <Play className="w-10 h-10" />
-                    <span className="text-xs px-4 truncate max-w-full">{currentMedia.name}</span>
-                  </div>
-                }
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  if (currentMedia.webViewLink) {
-                    window.open(currentMedia.webViewLink, '_blank', 'noopener,noreferrer');
-                  } else {
-                    void downloadFile(currentMedia);
-                  }
-                }}
-                aria-label="Open or download video"
-                className="absolute inset-0 flex items-center justify-center bg-black/30 rounded-lg cursor-pointer"
-              >
-                <span className="w-16 h-16 rounded-full bg-[#1E4DD8] hover:bg-[#155db8] text-white flex items-center justify-center shadow-lg transition-colors duration-150">
-                  <Play className="w-8 h-8 fill-white ml-1" />
-                </span>
-              </button>
-              <div className="absolute bottom-4 left-4 bg-black/60 backdrop-blur-xs px-3 py-1 rounded text-xs pointer-events-none">
-                Duration: {formatDuration(currentMedia.durationSeconds)}
-              </div>
-            </div>
+            <DriveVideoPlayer
+              file={currentMedia}
+              onDownload={downloadFile}
+            />
           ) : (
             <DriveImage
               file={currentMedia}
@@ -181,10 +151,10 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
               loading="eager"
               className="max-h-[80vh] max-w-[90vw] object-contain rounded-lg shadow-2xl select-none"
               fallback={
-                <div className="p-8 rounded-xl bg-slate-900 border border-white/10 text-center space-y-2 text-white/70">
-                  <p className="text-sm font-medium text-white">{currentMedia.name}</p>
-                  <p className="text-xs text-white/50">
-                    Preview unavailable. Reconnect Gmail Drive or download the original file.
+                <div className="p-8 rounded-xl bg-slate-900 border border-white/10 text-center space-y-3 text-white/70">
+                  <ImageIcon className="w-10 h-10 mx-auto text-white/50 stroke-[1.5]" />
+                  <p className="text-xs text-white/60">
+                    Image preview unavailable. Reconnect Gmail Drive or download the original file.
                   </p>
                   <button
                     type="button"
@@ -276,7 +246,7 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
             type="button"
             key={cacheKey(m.ref)}
             onClick={() => onSelectIndex(idx)}
-            className={`w-12 h-12 rounded-lg overflow-hidden shrink-0 border-2 transition-colors cursor-pointer bg-[#121928] ${
+            className={`relative w-12 h-12 rounded-lg overflow-hidden shrink-0 border-2 transition-colors cursor-pointer bg-[#121928] ${
               idx === currentIndex
                 ? 'border-[#1E4DD8]'
                 : 'border-transparent opacity-55 hover:opacity-100'

@@ -81,7 +81,7 @@ export const ViewRouter: React.FC<ViewRouterProps> = ({
           />
         );
       case 'gallery':
-        return <GalleryView />;
+        return <GalleryView onOpenAddAccount={onOpenAddAccount} />;
       case 'search':
         return <CrossAccountSearchView onOpenDetails={onOpenDetails} />;
       case 'accounts':

@@ -1,11 +1,12 @@
 import React from 'react';
-import { Star } from 'lucide-react';
+import { Star, Play, Loader2 } from 'lucide-react';
 import { CloudFile, cacheKey } from '../../types';
 import { useFileManager } from '../../context/FileManagerContext';
 import { FileIcon, getFileTypeDetails } from './FileIcon';
 import { AccountBadge } from './AccountBadge';
 import { DriveImage } from '../common/DriveImage';
-import { humanReadableBytes, formatShortDate } from '../../utils/formatters';
+import { humanReadableBytes, formatShortDate, formatDuration } from '../../utils/formatters';
+import { cloudProviderService } from '../../services/cloudProviderService';
 
 interface FileItemCardProps {
   file: CloudFile;
@@ -27,6 +28,16 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
   const key = cacheKey(file.ref);
   const isSelected = selectedFileKeys.has(key);
   const fileMeta = getFileTypeDetails(file.mimeType, file.name, file.isFolder);
+  const isVideo = !file.isFolder && file.mimeType.startsWith('video/');
+  const isVisualMedia =
+    !file.isFolder &&
+    (Boolean(file.thumbnailLink) ||
+      Boolean(file.contentDataUrl) ||
+      file.mimeType.startsWith('image/') ||
+      isVideo);
+  const formattedDuration = isVideo ? formatDuration(file.durationSeconds) : null;
+  const isZeroBytes = typeof file.sizeBytes === 'number' && file.sizeBytes <= 0;
+  const hasLiveToken = cloudProviderService.hasLiveToken(file.ref.accountId);
 
   return (
     <div
@@ -83,7 +94,7 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
 
       {/* Preview Box — nested radius = outer(12) - pad(4) => 8px (rounded-lg) */}
       <div className="relative h-28 flex items-center justify-center my-1 rounded-lg overflow-hidden border border-[#DCE0EC] dark:border-[#222C42] bg-[#F5F6FA] dark:bg-[#0B101B]">
-        {!file.isFolder && (file.thumbnailLink || file.contentDataUrl || file.mimeType.startsWith('image/')) ? (
+        {isVisualMedia ? (
           <DriveImage
             file={file}
             alt={file.name}
@@ -97,7 +108,7 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
                   isFolder={file.isFolder}
                   className="w-9 h-9"
                 />
-                <span className="text-[12px] font-mono text-[#5A606D] dark:text-[#9DA7BB]">
+                <span className="text-[11px] font-mono text-[#5A606D] dark:text-[#9DA7BB]">
                   {fileMeta.badgeText}
                 </span>
               </div>
@@ -114,6 +125,17 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
             <span className="text-[12px] font-mono text-[#5A606D] dark:text-[#9DA7BB]">
               {fileMeta.badgeText}
             </span>
+          </div>
+        )}
+
+        {isVideo && (formattedDuration || (hasLiveToken && !isZeroBytes)) && (
+          <div className="pointer-events-none absolute top-1.5 right-1.5 bg-black/70 backdrop-blur-xs text-white text-[11px] font-mono tabular-nums font-medium px-1.5 py-0.5 rounded-full flex items-center gap-1">
+            <Play className="w-2.5 h-2.5 fill-white" />
+            {formattedDuration ? (
+              <span>{formattedDuration}</span>
+            ) : (
+              <Loader2 className="w-2.5 h-2.5 animate-spin text-[#93C5FD]" />
+            )}
           </div>
         )}
       </div>

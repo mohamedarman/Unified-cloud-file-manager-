@@ -758,6 +758,27 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
         </div>
       )}
 
+      {/* Reconnect Banner when cached files exist without a live OAuth token */}
+      {displayedFiles.length > 0 && failingSyncAccount && (
+        <div className="shrink-0 mx-3 sm:mx-4 mt-2.5 px-3.5 py-2 rounded-xl bg-[#FEF3C7] dark:bg-[#2A200D] border border-[#FCD34D] dark:border-[#5C4417] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#92400E] dark:text-[#FCD34D]">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              {failingSyncAccount.badgeLabel} ({failingSyncAccount.displayEmail}) OAuth session expired or missing. Reconnect to sync and preview thumbnails.
+            </span>
+          </div>
+          {onOpenAddAccount && (
+            <button
+              type="button"
+              onClick={onOpenAddAccount}
+              className="px-2.5 py-1 rounded-md bg-[#D97706] hover:bg-[#B45309] text-white font-medium cursor-pointer shrink-0"
+            >
+              Reconnect Gmail Drive
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Main Files View */}
       <div className={`flex-1 overflow-y-auto pb-28 sm:pb-28 ${density === 'compact' ? 'p-2 sm:p-3' : 'p-3 sm:p-4'}`}>
         {accounts.length === 0 ? (

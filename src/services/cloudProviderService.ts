@@ -54,6 +54,13 @@ export interface RemoteMutationRequest {
   starred?: boolean;
 }
 
+export interface FileMediaMetadataPatch {
+  thumbnailLink?: string;
+  hasThumbnail?: boolean;
+  durationSeconds?: number;
+  dimensions?: { width: number; height: number };
+}
+
 export class OAuthPendingExternalFlowError extends Error {
   public readonly isPendingExternalFlow = true;
   constructor(message: string) {
@@ -72,12 +79,21 @@ export class OAuthSessionExpiredError extends Error {
 
 const TOKEN_STORAGE_PREFIX = 'ucfm_oauth_token_v2_';
 const DELTA_TOKEN_PREFIX = 'ucfm_delta_cursor_v2_';
+const INDEX_SCHEMA_VERSION_PREFIX = 'ucfm_drive_index_schema_v_';
+const CURRENT_DRIVE_INDEX_SCHEMA_VERSION = '3';
 const PKCE_STATE_KEY = 'ucfm_pkce_state_v1';
 const FIREBASE_LOGIN_PKCE_STATE_KEY = 'ucfm_firebase_login_pkce_v1';
 const ANDROID_OAUTH_REDIRECT_URI = 'com.unifiedcloud.filemanager:/oauth2redirect';
 const MAX_DRIVE_INDEX_ITEMS = 500;
 const MAX_IMAGE_CACHE_ENTRIES = 120;
+const MAX_VIDEO_CACHE_ENTRIES = 6;
 const MAX_CONCURRENT_IMAGE_FETCHES = 4;
+const VIDEO_RANGE_CHUNK_BYTES = 4 * 1024 * 1024;
+const MAX_VIDEO_POSTER_FETCH_BYTES = 25 * 1024 * 1024;
+const MAX_VIDEO_STREAM_BUFFER_BYTES = 250 * 1024 * 1024;
+const METADATA_REFRESH_TTL_MS = 5 * 60 * 1000;
+const DRIVE_FILE_FIELDS =
+  'id,name,mimeType,size,modifiedTime,thumbnailLink,hasThumbnail,webViewLink,parents,trashed,starred,ownedByMe,shared,imageMediaMetadata(width,height),videoMediaMetadata(width,height,durationMillis)';
 
 /**
  * Computes real capabilities for a Google Drive OAuth credential and scope grant.
@@ -185,12 +201,39 @@ async function generatePkceChallenge(): Promise<{ verifier: string; challenge: s
   return { verifier, challenge: base64 };
 }
 
+function parseDriveMediaMetadata(item: Record<string, unknown>): FileMediaMetadataPatch {
+  const imgMeta = item.imageMediaMetadata as { width?: unknown; height?: unknown } | undefined;
+  const vidMeta = item.videoMediaMetadata as
+    | { width?: unknown; height?: unknown; durationMillis?: unknown }
+    | undefined;
+  const rawDurationMs = vidMeta?.durationMillis;
+  const durationMsNum =
+    rawDurationMs !== undefined && rawDurationMs !== null ? Number(rawDurationMs) : NaN;
+  const durationSeconds =
+    Number.isFinite(durationMsNum) && durationMsNum > 0 ? durationMsNum / 1000 : undefined;
+
+  const widthNum = Number(vidMeta?.width ?? imgMeta?.width);
+  const heightNum = Number(vidMeta?.height ?? imgMeta?.height);
+  const dimensions =
+    Number.isFinite(widthNum) && widthNum > 0 && Number.isFinite(heightNum) && heightNum > 0
+      ? { width: widthNum, height: heightNum }
+      : undefined;
+
+  return {
+    thumbnailLink: item.thumbnailLink ? String(item.thumbnailLink) : undefined,
+    hasThumbnail: typeof item.hasThumbnail === 'boolean' ? item.hasThumbnail : undefined,
+    durationSeconds,
+    dimensions,
+  };
+}
+
 function mapDriveFileItem(
   accountId: LocalAccountId,
   item: Record<string, unknown>,
   isRootListing = false
 ): CloudFile {
   const isFolder = item.mimeType === 'application/vnd.google-apps.folder';
+  const mediaMeta = parseDriveMediaMetadata(item);
   return {
     ref: {
       provider: 'GOOGLE_DRIVE',
@@ -218,7 +261,9 @@ function mapDriveFileItem(
     isStarred: Boolean(item.starred),
     isTrashed: Boolean(item.trashed),
     webViewLink: item.webViewLink ? String(item.webViewLink) : undefined,
-    thumbnailLink: item.thumbnailLink ? String(item.thumbnailLink) : undefined,
+    thumbnailLink: mediaMeta.thumbnailLink,
+    dimensions: mediaMeta.dimensions,
+    durationSeconds: mediaMeta.durationSeconds,
   };
 }
 
@@ -227,6 +272,26 @@ class CloudProviderService {
   private rootFolderIdsByAccount = new Map<LocalAccountId, string>();
   private imageBlobUrlCache = new Map<string, string>();
   private imageFetchInFlight = new Map<string, Promise<string | null>>();
+  private videoBlobUrlCache = new Map<string, { url: string; totalBytes: number }>();
+  private videoFetchInFlight = new Map<
+    string,
+    Promise<{ url: string; totalBytes: number } | null>
+  >();
+  private videoPosterInFlight = new Map<
+    string,
+    Promise<{
+      thumbnailUrl: string | null;
+      durationSeconds?: number;
+      dimensions?: { width: number; height: number };
+    }>
+  >();
+  private mediaMetadataCache = new Map<
+    string,
+    { fetchedAt: number; data: FileMediaMetadataPatch | null }
+  >();
+  private mediaMetadataInFlight = new Map<string, Promise<FileMediaMetadataPatch | null>>();
+  private imageCacheListeners = new Map<string, Set<(url: string) => void>>();
+  private tokenRefreshInFlight = new Map<LocalAccountId, Promise<string | null>>();
   private activeImageFetches = 0;
   private imageFetchWaiters: Array<() => void> = [];
 
@@ -313,6 +378,14 @@ class CloudProviderService {
     return this.imageBlobUrlCache.get(key) ?? null;
   }
 
+  public getCachedVideoUrl(file: CloudFile): { url: string; totalBytes: number } | null {
+    if (file.contentDataUrl && file.mimeType.startsWith('video/')) {
+      return { url: file.contentDataUrl, totalBytes: file.sizeBytes ?? 0 };
+    }
+    const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
+    return this.videoBlobUrlCache.get(key) ?? null;
+  }
+
   public clearCachedImageUrlsForAccount(accountId: LocalAccountId): void {
     const prefix = `GOOGLE_DRIVE:${accountId}:`;
     for (const [key, url] of this.imageBlobUrlCache.entries()) {
@@ -323,20 +396,131 @@ class CloudProviderService {
         this.imageBlobUrlCache.delete(key);
       }
     }
+    for (const [key, entry] of this.videoBlobUrlCache.entries()) {
+      if (key.startsWith(prefix)) {
+        if (
+          typeof URL !== 'undefined' &&
+          typeof URL.revokeObjectURL === 'function' &&
+          entry.url.startsWith('blob:')
+        ) {
+          URL.revokeObjectURL(entry.url);
+        }
+        this.videoBlobUrlCache.delete(key);
+      }
+    }
+    for (const key of this.mediaMetadataCache.keys()) {
+      if (key.startsWith(prefix)) {
+        this.mediaMetadataCache.delete(key);
+      }
+    }
+  }
+
+  public subscribeImageCache(file: CloudFile, listener: (url: string) => void): () => void {
+    const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
+    let listeners = this.imageCacheListeners.get(key);
+    if (!listeners) {
+      listeners = new Set();
+      this.imageCacheListeners.set(key, listeners);
+    }
+    listeners.add(listener);
+    return () => {
+      const set = this.imageCacheListeners.get(key);
+      if (!set) return;
+      set.delete(listener);
+      if (set.size === 0) {
+        this.imageCacheListeners.delete(key);
+      }
+    };
+  }
+
+  private storeImageCacheEntry(key: string, objectUrl: string): void {
+    if (this.imageBlobUrlCache.size >= MAX_IMAGE_CACHE_ENTRIES) {
+      const oldestKey = this.imageBlobUrlCache.keys().next().value;
+      if (oldestKey) {
+        const oldestUrl = this.imageBlobUrlCache.get(oldestKey);
+        if (oldestUrl && oldestUrl.startsWith('blob:') && typeof URL !== 'undefined') {
+          URL.revokeObjectURL(oldestUrl);
+        }
+        this.imageBlobUrlCache.delete(oldestKey);
+      }
+    }
+    this.imageBlobUrlCache.set(key, objectUrl);
+    const listeners = this.imageCacheListeners.get(key);
+    if (listeners) {
+      listeners.forEach((cb) => cb(objectUrl));
+    }
+  }
+
+  private storeVideoCacheEntry(key: string, url: string, totalBytes: number): void {
+    if (this.videoBlobUrlCache.size >= MAX_VIDEO_CACHE_ENTRIES) {
+      const oldestKey = this.videoBlobUrlCache.keys().next().value;
+      if (oldestKey) {
+        const oldest = this.videoBlobUrlCache.get(oldestKey);
+        if (oldest?.url.startsWith('blob:') && typeof URL !== 'undefined') {
+          URL.revokeObjectURL(oldest.url);
+        }
+        this.videoBlobUrlCache.delete(oldestKey);
+      }
+    }
+    this.videoBlobUrlCache.set(key, { url, totalBytes });
+  }
+
+  public async refreshFileMediaMetadata(
+    account: AccountRef | undefined,
+    file: CloudFile,
+    force = false
+  ): Promise<FileMediaMetadataPatch | null> {
+    if (!account) return null;
+    const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
+    const cached = this.mediaMetadataCache.get(key);
+    if (!force && cached && Date.now() - cached.fetchedAt < METADATA_REFRESH_TTL_MS) {
+      return cached.data;
+    }
+
+    const existingInFlight = this.mediaMetadataInFlight.get(key);
+    if (existingInFlight) {
+      return existingInFlight;
+    }
+
+    const task = this.withImageFetchSlot(async (): Promise<FileMediaMetadataPatch | null> => {
+      try {
+        const fields = encodeURIComponent(
+          'id,thumbnailLink,hasThumbnail,imageMediaMetadata(width,height),videoMediaMetadata(width,height,durationMillis)'
+        );
+        const res = await this.fetchWithAuthRetry(account, (token) => ({
+          url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.ref.fileId)}?supportsAllDrives=true&fields=${fields}`,
+          init: { headers: { Authorization: `Bearer ${token}` } },
+        }));
+        if (!res || !res.ok) {
+          return null;
+        }
+        const raw = (await res.json()) as Record<string, unknown>;
+        const parsed = parseDriveMediaMetadata(raw);
+        this.mediaMetadataCache.set(key, { fetchedAt: Date.now(), data: parsed });
+        return parsed;
+      } catch {
+        return null;
+      } finally {
+        this.mediaMetadataInFlight.delete(key);
+      }
+    });
+
+    this.mediaMetadataInFlight.set(key, task);
+    return task;
   }
 
   public async fetchAuthenticatedImageUrl(
     account: AccountRef | undefined,
     file: CloudFile,
-    options?: { maxBytes?: number }
+    options?: { maxBytes?: number; signal?: AbortSignal }
   ): Promise<string | null> {
     if (file.contentDataUrl) return file.contentDataUrl;
     if (!account || !file.mimeType.startsWith('image/')) return null;
+    if (typeof file.sizeBytes === 'number' && file.sizeBytes <= 0) return null;
 
     const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
     const cached = this.imageBlobUrlCache.get(key);
     if (cached) {
-      // Refresh LRU ordering
       this.imageBlobUrlCache.delete(key);
       this.imageBlobUrlCache.set(key, cached);
       return cached;
@@ -359,7 +543,10 @@ class CloudProviderService {
       try {
         const res = await this.fetchWithAuthRetry(account, (token) => ({
           url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.ref.fileId)}?alt=media`,
-          init: { headers: { Authorization: `Bearer ${token}` } },
+          init: {
+            headers: { Authorization: `Bearer ${token}` },
+            signal: options?.signal,
+          },
         }));
         if (!res || !res.ok) {
           return null;
@@ -370,17 +557,7 @@ class CloudProviderService {
           return null;
         }
         const objectUrl = URL.createObjectURL(blob);
-        if (this.imageBlobUrlCache.size >= MAX_IMAGE_CACHE_ENTRIES) {
-          const oldestKey = this.imageBlobUrlCache.keys().next().value;
-          if (oldestKey) {
-            const oldestUrl = this.imageBlobUrlCache.get(oldestKey);
-            if (oldestUrl && oldestUrl.startsWith('blob:')) {
-              URL.revokeObjectURL(oldestUrl);
-            }
-            this.imageBlobUrlCache.delete(oldestKey);
-          }
-        }
-        this.imageBlobUrlCache.set(key, objectUrl);
+        this.storeImageCacheEntry(key, objectUrl);
         return objectUrl;
       } catch {
         return null;
@@ -391,6 +568,315 @@ class CloudProviderService {
 
     this.imageFetchInFlight.set(key, fetchPromise);
     return fetchPromise;
+  }
+
+  /**
+   * Streams an authenticated Google Drive video into an in-memory Blob URL using
+   * HTTP `Range` requests with automatic `401` token refresh retry and progress updates.
+   */
+  public async fetchAuthenticatedVideoUrl(
+    account: AccountRef | undefined,
+    file: CloudFile,
+    options?: {
+      signal?: AbortSignal;
+      onProgress?: (loadedBytes: number, totalBytes: number) => void;
+      chunkSizeBytes?: number;
+      maxBytes?: number;
+    }
+  ): Promise<{ url: string; totalBytes: number } | null> {
+    if (file.contentDataUrl) {
+      return { url: file.contentDataUrl, totalBytes: file.sizeBytes ?? 0 };
+    }
+    if (!account || !file.mimeType.startsWith('video/')) return null;
+    if (typeof file.sizeBytes === 'number' && file.sizeBytes <= 0) return null;
+
+    const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
+    const cached = this.videoBlobUrlCache.get(key);
+    if (cached) {
+      this.videoBlobUrlCache.delete(key);
+      this.videoBlobUrlCache.set(key, cached);
+      return cached;
+    }
+
+    const maxBytes = options?.maxBytes ?? MAX_VIDEO_STREAM_BUFFER_BYTES;
+    if (typeof file.sizeBytes === 'number' && file.sizeBytes > maxBytes) {
+      throw new Error(
+        `Video size (${Math.round(file.sizeBytes / (1024 * 1024))} MB) exceeds in-browser stream limit (${Math.round(maxBytes / (1024 * 1024))} MB). Download or open in Google Drive.`
+      );
+    }
+
+    const existing = this.videoFetchInFlight.get(key);
+    if (existing && !options?.onProgress && !options?.signal) {
+      return existing;
+    }
+
+    const chunkSize = options?.chunkSizeBytes ?? VIDEO_RANGE_CHUNK_BYTES;
+    const loadPromise = (async (): Promise<{ url: string; totalBytes: number } | null> => {
+      try {
+        const mediaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.ref.fileId)}?alt=media`;
+        const chunks: Uint8Array[] = [];
+        let offset = 0;
+        let totalBytes = typeof file.sizeBytes === 'number' && file.sizeBytes > 0 ? file.sizeBytes : 0;
+
+        while (true) {
+          if (options?.signal?.aborted) {
+            throw new DOMException('Video load aborted', 'AbortError');
+          }
+          const rangeEnd =
+            totalBytes > 0
+              ? Math.min(totalBytes - 1, offset + chunkSize - 1)
+              : offset + chunkSize - 1;
+
+          let res: Response | null = null;
+          let lastChunkErr: unknown = null;
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            if (options?.signal?.aborted) {
+              throw new DOMException('Video load aborted', 'AbortError');
+            }
+            try {
+              res = await this.fetchWithAuthRetry(account, (token) => ({
+                url: mediaUrl,
+                init: {
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                    Range: `bytes=${offset}-${rangeEnd}`,
+                  },
+                  signal: options?.signal,
+                },
+              }));
+              lastChunkErr = null;
+              break;
+            } catch (chunkErr) {
+              if (chunkErr instanceof DOMException && chunkErr.name === 'AbortError') {
+                throw chunkErr;
+              }
+              lastChunkErr = chunkErr;
+              await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+            }
+          }
+          if (lastChunkErr) {
+            throw lastChunkErr;
+          }
+          if (!res) return null;
+          if (!res.ok) {
+            if (res.status === 416) {
+              break;
+            }
+            throw new Error(`Google Drive video request failed (HTTP ${res.status})`);
+          }
+
+          const contentRange = res.headers?.get?.('Content-Range');
+          if (contentRange) {
+            const match = contentRange.match(/bytes\s+\d+-\d+\/(\d+)/i);
+            if (match?.[1]) {
+              const parsedTotal = Number(match[1]);
+              if (Number.isFinite(parsedTotal) && parsedTotal > 0) {
+                totalBytes = parsedTotal;
+              }
+            }
+          }
+
+          if (totalBytes > maxBytes) {
+            throw new Error(
+              `Video size exceeds in-browser stream limit (${Math.round(maxBytes / (1024 * 1024))} MB).`
+            );
+          }
+
+          const buf = new Uint8Array(await res.arrayBuffer());
+          if (buf.byteLength === 0) break;
+          chunks.push(buf);
+          offset += buf.byteLength;
+          options?.onProgress?.(offset, totalBytes || offset);
+
+          if (res.status === 200) {
+            totalBytes = offset;
+            break;
+          }
+          if (totalBytes > 0 && offset >= totalBytes) {
+            break;
+          }
+          if (buf.byteLength < chunkSize && totalBytes === 0) {
+            totalBytes = offset;
+            break;
+          }
+        }
+
+        if (chunks.length === 0 || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+          return null;
+        }
+        const videoBlob = new Blob(chunks as BlobPart[], {
+          type: file.mimeType || 'video/mp4',
+        });
+        const objectUrl = URL.createObjectURL(videoBlob);
+        this.storeVideoCacheEntry(key, objectUrl, totalBytes || videoBlob.size);
+        return { url: objectUrl, totalBytes: totalBytes || videoBlob.size };
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return null;
+        }
+        throw err;
+      } finally {
+        this.videoFetchInFlight.delete(key);
+      }
+    })();
+
+    if (!options?.signal) {
+      this.videoFetchInFlight.set(key, loadPromise);
+    }
+    return loadPromise;
+  }
+
+  /**
+   * Captures a real first-frame JPEG thumbnail and video duration from an authenticated
+   * video stream when Google Drive's external `thumbnailLink` is unavailable or blocked.
+   */
+  public async fetchAuthenticatedVideoPosterUrl(
+    account: AccountRef | undefined,
+    file: CloudFile,
+    options?: { maxBytes?: number; signal?: AbortSignal }
+  ): Promise<{
+    thumbnailUrl: string | null;
+    durationSeconds?: number;
+    dimensions?: { width: number; height: number };
+  }> {
+    const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
+    const existingThumb = this.imageBlobUrlCache.get(key);
+    if (existingThumb) {
+      return { thumbnailUrl: existingThumb };
+    }
+    if (
+      !account ||
+      !file.mimeType.startsWith('video/') ||
+      (typeof file.sizeBytes === 'number' && file.sizeBytes <= 0) ||
+      typeof document === 'undefined'
+    ) {
+      return { thumbnailUrl: null };
+    }
+
+    const maxBytes = options?.maxBytes ?? MAX_VIDEO_POSTER_FETCH_BYTES;
+    if (typeof file.sizeBytes === 'number' && file.sizeBytes > maxBytes) {
+      return { thumbnailUrl: null };
+    }
+
+    const existingTask = this.videoPosterInFlight.get(key);
+    if (existingTask) return existingTask;
+
+    const task = this.withImageFetchSlot(async () => {
+      try {
+        const videoData = await this.fetchAuthenticatedVideoUrl(account, file, {
+          maxBytes,
+          signal: options?.signal,
+        });
+        if (!videoData?.url) {
+          return { thumbnailUrl: null };
+        }
+
+        return await new Promise<{
+          thumbnailUrl: string | null;
+          durationSeconds?: number;
+          dimensions?: { width: number; height: number };
+        }>((resolve) => {
+          const video = document.createElement('video');
+          video.muted = true;
+          video.playsInline = true;
+          video.preload = 'metadata';
+
+          let settled = false;
+          const finish = (res: {
+            thumbnailUrl: string | null;
+            durationSeconds?: number;
+            dimensions?: { width: number; height: number };
+          }) => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timeoutId);
+            video.onloadedmetadata = null;
+            video.onseeked = null;
+            video.onloadeddata = null;
+            video.onerror = null;
+            video.src = '';
+            resolve(res);
+          };
+
+          const timeoutId = window.setTimeout(() => finish({ thumbnailUrl: null }), 12000);
+
+          const captureFrame = () => {
+            try {
+              const w = video.videoWidth || 320;
+              const h = video.videoHeight || 180;
+              const canvas = document.createElement('canvas');
+              const scale = Math.min(1, 480 / Math.max(w, h));
+              canvas.width = Math.max(1, Math.round(w * scale));
+              canvas.height = Math.max(1, Math.round(h * scale));
+              const ctx = canvas.getContext('2d');
+              if (!ctx) {
+                finish({
+                  thumbnailUrl: null,
+                  durationSeconds:
+                    Number.isFinite(video.duration) && video.duration > 0
+                      ? video.duration
+                      : undefined,
+                });
+                return;
+              }
+              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              canvas.toBlob(
+                (blob) => {
+                  const durationSeconds =
+                    Number.isFinite(video.duration) && video.duration > 0
+                      ? video.duration
+                      : undefined;
+                  const dimensions =
+                    video.videoWidth > 0 && video.videoHeight > 0
+                      ? { width: video.videoWidth, height: video.videoHeight }
+                      : undefined;
+                  if (!blob) {
+                    finish({ thumbnailUrl: null, durationSeconds, dimensions });
+                    return;
+                  }
+                  const posterUrl = URL.createObjectURL(blob);
+                  this.storeImageCacheEntry(key, posterUrl);
+                  finish({ thumbnailUrl: posterUrl, durationSeconds, dimensions });
+                },
+                'image/jpeg',
+                0.82
+              );
+            } catch {
+              finish({ thumbnailUrl: null });
+            }
+          };
+
+          video.onloadedmetadata = () => {
+            const dur = video.duration;
+            const targetTime = Number.isFinite(dur) && dur > 0 ? Math.min(0.5, dur * 0.2) : 0;
+            if (targetTime > 0) {
+              try {
+                video.currentTime = targetTime;
+                return;
+              } catch {
+                // fall back to loadeddata
+              }
+            }
+            captureFrame();
+          };
+          video.onseeked = captureFrame;
+          video.onloadeddata = () => {
+            if (video.readyState >= 2 && !video.seeking) {
+              captureFrame();
+            }
+          };
+          video.onerror = () => finish({ thumbnailUrl: null });
+          video.src = videoData.url;
+        });
+      } catch {
+        return { thumbnailUrl: null };
+      } finally {
+        this.videoPosterInFlight.delete(key);
+      }
+    });
+
+    this.videoPosterInFlight.set(key, task);
+    return task;
   }
 
   public storeTokenForAccount(accountId: LocalAccountId, entry: StoredTokenEntry): void {
@@ -438,17 +924,50 @@ class CloudProviderService {
     }
   }
 
+  private isEntryExpiredWithoutRefresh(entry: StoredTokenEntry | null | undefined): boolean {
+    if (!entry?.accessToken) return true;
+    if (
+      entry.expiresAtMillis &&
+      entry.expiresAtMillis > 0 &&
+      Date.now() >= entry.expiresAtMillis - 5_000 &&
+      !entry.refreshToken
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  private invalidateDeadToken(accountId: LocalAccountId): void {
+    this.tokensByAccount.delete(accountId);
+    if (typeof sessionStorage !== 'undefined') {
+      try {
+        sessionStorage.removeItem(`${TOKEN_STORAGE_PREFIX}${accountId}`);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   public getTokenEntry(accountId: LocalAccountId): StoredTokenEntry | null {
     const inMem = this.tokensByAccount.get(accountId);
-    if (inMem?.accessToken) return inMem;
+    if (inMem?.accessToken) {
+      if (this.isEntryExpiredWithoutRefresh(inMem)) {
+        this.invalidateDeadToken(accountId);
+        return null;
+      }
+      return inMem;
+    }
     if (typeof sessionStorage !== 'undefined') {
       try {
         const raw = sessionStorage.getItem(`${TOKEN_STORAGE_PREFIX}${accountId}`);
         if (raw) {
           const parsed = JSON.parse(raw) as StoredTokenEntry;
-          if (parsed?.accessToken) {
+          if (parsed?.accessToken && !this.isEntryExpiredWithoutRefresh(parsed)) {
             this.tokensByAccount.set(accountId, parsed);
             return parsed;
+          }
+          if (parsed?.accessToken && this.isEntryExpiredWithoutRefresh(parsed)) {
+            sessionStorage.removeItem(`${TOKEN_STORAGE_PREFIX}${accountId}`);
           }
         }
       } catch {
@@ -472,8 +991,10 @@ class CloudProviderService {
             grantedScopes: [],
             provider: 'GOOGLE_DRIVE',
           };
-          this.tokensByAccount.set(accountId, restored);
-          return restored;
+          if (!this.isEntryExpiredWithoutRefresh(restored)) {
+            this.tokensByAccount.set(accountId, restored);
+            return restored;
+          }
         }
       } catch {
         // ignore native restore errors
@@ -490,6 +1011,24 @@ class CloudProviderService {
     return Boolean(this.getTokenForAccount(accountId));
   }
 
+  public isIndexSchemaCurrent(accountId: LocalAccountId): boolean {
+    if (typeof localStorage === 'undefined') return true;
+    try {
+      return localStorage.getItem(`${INDEX_SCHEMA_VERSION_PREFIX}${accountId}`) === CURRENT_DRIVE_INDEX_SCHEMA_VERSION;
+    } catch {
+      return true;
+    }
+  }
+
+  private markIndexSchemaCurrent(accountId: LocalAccountId): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(`${INDEX_SCHEMA_VERSION_PREFIX}${accountId}`, CURRENT_DRIVE_INDEX_SCHEMA_VERSION);
+    } catch {
+      // ignore
+    }
+  }
+
   public isOAuthConfigured(provider: ProviderId = 'GOOGLE_DRIVE'): boolean {
     return isProviderOAuthConfigured(provider);
   }
@@ -499,27 +1038,41 @@ class CloudProviderService {
   }
 
   public async refreshAccountToken(account: AccountRef): Promise<string | null> {
+    const existingRefresh = this.tokenRefreshInFlight.get(account.localId);
+    if (existingRefresh) {
+      return existingRefresh;
+    }
+
     const entry = this.getTokenEntry(account.localId);
     if (!entry?.refreshToken) {
       return entry?.accessToken ?? null;
     }
 
-    const tokenData = await this.performRefreshGrant(entry.refreshToken);
-    if (!tokenData?.accessToken) {
-      return null;
-    }
+    const refreshTask = (async (): Promise<string | null> => {
+      try {
+        const tokenData = await this.performRefreshGrant(entry.refreshToken!);
+        if (!tokenData?.accessToken) {
+          return null;
+        }
 
-    const updated: StoredTokenEntry = {
-      ...entry,
-      accessToken: tokenData.accessToken,
-      refreshToken: tokenData.refreshToken || entry.refreshToken,
-      expiresAtMillis: tokenData.expiresAtMillis || entry.expiresAtMillis,
-      provider: 'GOOGLE_DRIVE',
-      providerAccountId: account.providerAccountId,
-      displayEmail: account.displayEmail,
-    };
-    this.storeTokenForAccount(account.localId, updated);
-    return updated.accessToken;
+        const updated: StoredTokenEntry = {
+          ...entry,
+          accessToken: tokenData.accessToken,
+          refreshToken: tokenData.refreshToken || entry.refreshToken,
+          expiresAtMillis: tokenData.expiresAtMillis || entry.expiresAtMillis,
+          provider: 'GOOGLE_DRIVE',
+          providerAccountId: account.providerAccountId,
+          displayEmail: account.displayEmail,
+        };
+        this.storeTokenForAccount(account.localId, updated);
+        return updated.accessToken;
+      } finally {
+        this.tokenRefreshInFlight.delete(account.localId);
+      }
+    })();
+
+    this.tokenRefreshInFlight.set(account.localId, refreshTask);
+    return refreshTask;
   }
 
   private async ensureValidToken(account: AccountRef): Promise<string | null> {
@@ -527,7 +1080,7 @@ class CloudProviderService {
     if (!entry?.accessToken) return null;
     if (entry.expiresAtMillis && entry.expiresAtMillis > 0 && Date.now() > entry.expiresAtMillis - 60_000) {
       const refreshed = await this.refreshAccountToken(account);
-      return refreshed || entry.accessToken;
+      return refreshed || (entry.refreshToken ? entry.accessToken : null);
     }
     return entry.accessToken;
   }
@@ -545,10 +1098,15 @@ class CloudProviderService {
     }
     const refreshed = await this.refreshAccountToken(account);
     if (!refreshed || refreshed === token) {
+      this.invalidateDeadToken(account.localId);
       return firstRes;
     }
     const retryReq = buildInit(refreshed);
-    return fetch(retryReq.url, retryReq.init);
+    const retryRes = await fetch(retryReq.url, retryReq.init);
+    if (retryRes.status === 401) {
+      this.invalidateDeadToken(account.localId);
+    }
+    return retryRes;
   }
 
   public resolveProviderOAuthScopes(_provider: ProviderId, requestedScopes: string[]): string[] {
@@ -997,9 +1555,7 @@ class CloudProviderService {
     maxPages = 5
   ): Promise<CloudFile[] | null> {
     const q = encodeURIComponent(query);
-    const fields = encodeURIComponent(
-      'nextPageToken,files(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,trashed,starred,ownedByMe,shared)'
-    );
+    const fields = encodeURIComponent(`nextPageToken,files(${DRIVE_FILE_FIELDS})`);
     const collected: CloudFile[] = [];
     let pageToken: string | undefined;
 
@@ -1135,7 +1691,9 @@ class CloudProviderService {
 
     const cursorKey = `${DELTA_TOKEN_PREFIX}${account.localId}`;
     const savedCursor =
-      !options?.forceFullSync && typeof localStorage !== 'undefined'
+      !options?.forceFullSync &&
+      this.isIndexSchemaCurrent(account.localId) &&
+      typeof localStorage !== 'undefined'
         ? localStorage.getItem(cursorKey)
         : null;
 
@@ -1154,6 +1712,9 @@ class CloudProviderService {
           localStorage.setItem(cursorKey, String(startData.startPageToken));
         }
       }
+      if (remoteFullFiles !== null) {
+        this.markIndexSchemaCurrent(account.localId);
+      }
       return {
         latencyMs: Math.max(1, Math.round(performance.now() - started)),
         files: remoteFullFiles,
@@ -1165,7 +1726,7 @@ class CloudProviderService {
     }
 
     const changeFields = encodeURIComponent(
-      'nextPageToken,newStartPageToken,changes(fileId,removed,file(id,name,mimeType,size,modifiedTime,thumbnailLink,webViewLink,parents,trashed,starred,ownedByMe,shared))'
+      `nextPageToken,newStartPageToken,changes(fileId,removed,file(${DRIVE_FILE_FIELDS}))`
     );
     const [changesRes, liveQuota] = await Promise.all([
       this.fetchWithAuthRetry(account, (activeToken) => ({
@@ -1237,6 +1798,9 @@ class CloudProviderService {
       if (startData?.startPageToken && typeof localStorage !== 'undefined') {
         localStorage.setItem(cursorKey, String(startData.startPageToken));
       }
+    }
+    if (remoteFullFiles !== null) {
+      this.markIndexSchemaCurrent(account.localId);
     }
     return {
       latencyMs: Math.max(1, Math.round(performance.now() - started)),
@@ -1391,6 +1955,7 @@ class CloudProviderService {
     try {
       sessionStorage.removeItem(`${TOKEN_STORAGE_PREFIX}${account.localId}`);
       localStorage.removeItem(`${DELTA_TOKEN_PREFIX}${account.localId}`);
+      localStorage.removeItem(`${INDEX_SCHEMA_VERSION_PREFIX}${account.localId}`);
     } catch {
       // ignore
     }

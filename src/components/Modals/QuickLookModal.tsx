@@ -18,6 +18,7 @@ import { useFileManager } from '../../context/FileManagerContext';
 import { FileIcon, getFileTypeDetails } from '../FileBrowser/FileIcon';
 import { AccountBadge } from '../FileBrowser/AccountBadge';
 import { DriveImage } from '../common/DriveImage';
+import { DriveVideoPlayer } from '../common/DriveVideoPlayer';
 import { humanReadableBytes, formatDate } from '../../utils/formatters';
 import { toast } from 'sonner';
 
@@ -147,7 +148,9 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
 
         {/* Preview Area */}
         <div className="flex-1 min-h-[300px] max-h-[500px] overflow-y-auto bg-[#F5F6FA] dark:bg-[#0B101B] flex items-center justify-center p-6 relative">
-          {file.mimeType.startsWith('image/') || file.thumbnailLink || file.contentDataUrl ? (
+          {file.mimeType.startsWith('video/') ? (
+            <DriveVideoPlayer file={file} compact onDownload={downloadFile} />
+          ) : file.mimeType.startsWith('image/') || file.thumbnailLink || file.contentDataUrl ? (
             <DriveImage
               file={file}
               alt={file.name}
@@ -173,14 +176,9 @@ export const QuickLookModal: React.FC<QuickLookModalProps> = ({
                         className="w-7 h-7"
                       />
                     </div>
-                    <div>
-                      <p className="font-medium text-[#16181D] dark:text-[#EEF0F4] text-sm">
-                        {file.name}
-                      </p>
-                      <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1">
-                        {meta.label} · {file.mimeType}
-                      </p>
-                    </div>
+                    <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB]">
+                      Preview unavailable · {meta.label}
+                    </p>
                   </div>
                 )
               }

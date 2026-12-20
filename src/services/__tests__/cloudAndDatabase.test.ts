@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { databaseService } from '../databaseService';
 import { cloudProviderService, OAuthSessionExpiredError } from '../cloudProviderService';
+import { formatDuration } from '../../utils/formatters';
 import { AccountRef, AccountState, CloudFile, PendingOperation } from '../../types';
 
 const memoryStore: Record<string, string> = {};
@@ -402,5 +403,251 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
       URL.createObjectURL = prevCreate;
       URL.revokeObjectURL = prevRevoke;
     }
+  });
+
+  it('never displays 0:00 when video duration has not loaded and formats real durations properly', () => {
+    expect(formatDuration(undefined)).toBeNull();
+    expect(formatDuration(null)).toBeNull();
+    expect(formatDuration(0)).toBeNull();
+    expect(formatDuration(-5)).toBeNull();
+    expect(formatDuration(Number.NaN)).toBeNull();
+    expect(formatDuration(0.4)).toBe('0:01');
+    expect(formatDuration(65)).toBe('1:05');
+    expect(formatDuration(3661)).toBe('1:01:01');
+  });
+
+  it('maps imageMediaMetadata and videoMediaMetadata durationMillis in listRemoteFiles and refreshes metadata on 401 retry', async () => {
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'refreshed_tok_606', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/files?q=')) {
+        return new Response(
+          JSON.stringify({
+            files: [
+              {
+                id: 'vid_606',
+                name: 'demo.mp4',
+                mimeType: 'video/mp4',
+                size: '2048000',
+                thumbnailLink: 'https://lh3.googleusercontent.com/stale-vid',
+                videoMediaMetadata: { width: 1920, height: 1080, durationMillis: '95400' },
+              },
+              {
+                id: 'img_606',
+                name: 'photo.jpeg',
+                mimeType: 'image/jpeg',
+                size: '512000',
+                imageMediaMetadata: { width: 4000, height: 3000 },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      // Simulate 401 on expired token during metadata refresh, then 200 on refreshed token
+      const authHeader = (init?.headers as Record<string, string> | undefined)?.Authorization;
+      if (authHeader === 'Bearer expired_tok_606') {
+        return new Response('Unauthorized', { status: 401 });
+      }
+      return new Response(
+        JSON.stringify({
+          id: 'vid_606',
+          thumbnailLink: 'https://lh3.googleusercontent.com/fresh-vid-thumb',
+          hasThumbnail: true,
+          videoMediaMetadata: { width: 1920, height: 1080, durationMillis: '95400' },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const acc = makeAccount('GOOGLE_DRIVE', 606);
+    cloudProviderService.storeTokenForAccount(606, {
+      accessToken: 'expired_tok_606',
+      refreshToken: 'refresh_tok_606',
+      grantedScopes: acc.grantedScopes,
+    });
+
+    const files = await cloudProviderService.listRemoteFiles(acc, null);
+    expect(files).toHaveLength(2);
+    expect(files?.[0].durationSeconds).toBeCloseTo(95.4, 2);
+    expect(files?.[0].dimensions).toEqual({ width: 1920, height: 1080 });
+    expect(files?.[1].dimensions).toEqual({ width: 4000, height: 3000 });
+
+    // Force metadata refresh using expired access token -> expect auto-refresh + fresh thumbnailLink
+    cloudProviderService.storeTokenForAccount(606, {
+      accessToken: 'expired_tok_606',
+      refreshToken: 'refresh_tok_606',
+      grantedScopes: acc.grantedScopes,
+    });
+    const refreshedMeta = await cloudProviderService.refreshFileMediaMetadata(acc, files![0], true);
+    expect(refreshedMeta?.thumbnailLink).toBe('https://lh3.googleusercontent.com/fresh-vid-thumb');
+    expect(refreshedMeta?.durationSeconds).toBeCloseTo(95.4, 2);
+  });
+
+  it('streams authenticated Drive video using HTTP Range chunks with 206 reassembly and size limit protection', async () => {
+    const prevCreate = URL.createObjectURL;
+    const prevRevoke = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:mock-drive-video-1');
+    URL.revokeObjectURL = vi.fn();
+
+    const chunk1 = new Uint8Array([1, 2, 3, 4]);
+    const chunk2 = new Uint8Array([5, 6, 7]);
+    const fetchMock = vi.fn().mockImplementation(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const rangeHeader = (init?.headers as Record<string, string> | undefined)?.Range;
+      if (rangeHeader === 'bytes=0-3') {
+        return new Response(chunk1, {
+          status: 206,
+          headers: { 'Content-Range': 'bytes 0-3/7', 'Content-Type': 'video/mp4' },
+        });
+      }
+      return new Response(chunk2, {
+        status: 206,
+        headers: { 'Content-Range': 'bytes 4-6/7', 'Content-Type': 'video/mp4' },
+      });
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    try {
+      const acc = makeAccount('GOOGLE_DRIVE', 707);
+      cloudProviderService.storeTokenForAccount(707, {
+        accessToken: 'tok_vid_707',
+        grantedScopes: acc.grantedScopes,
+      });
+
+      const videoFile: CloudFile = {
+        ...makeFile('GOOGLE_DRIVE', 707, 'vid_707'),
+        name: 'clip.mp4',
+        mimeType: 'video/mp4',
+        sizeBytes: 7,
+      };
+      const progressEvents: Array<[number, number]> = [];
+      const streamRes = await cloudProviderService.fetchAuthenticatedVideoUrl(acc, videoFile, {
+        chunkSizeBytes: 4,
+        onProgress: (loaded, total) => progressEvents.push([loaded, total]),
+      });
+
+      expect(streamRes).toEqual({ url: 'blob:mock-drive-video-1', totalBytes: 7 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(progressEvents).toEqual([
+        [4, 7],
+        [7, 7],
+      ]);
+
+      // Oversized video exceeding buffer cap must reject cleanly instead of exhausting RAM
+      const hugeVideo: CloudFile = {
+        ...makeFile('GOOGLE_DRIVE', 707, 'vid_huge_707'),
+        name: 'movie.mp4',
+        mimeType: 'video/mp4',
+        sizeBytes: 500 * 1024 * 1024,
+      };
+      await expect(
+        cloudProviderService.fetchAuthenticatedVideoUrl(acc, hugeVideo, { maxBytes: 10 * 1024 * 1024 })
+      ).rejects.toThrow(/exceeds in-browser stream limit/i);
+    } finally {
+      URL.createObjectURL = prevCreate;
+      URL.revokeObjectURL = prevRevoke;
+    }
+  });
+
+  it('forces schema-upgraded full Drive resync after app update even when legacy delta cursor exists, and guards 0-byte media against 416 loops', async () => {
+    localStorage.setItem('ucfm_delta_cursor_v2_808', 'legacy_cursor_v1');
+    localStorage.removeItem('ucfm_drive_index_schema_v_808');
+
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/changes/startPageToken')) {
+        return new Response(JSON.stringify({ startPageToken: 'upgraded_cursor_2' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (url.includes('/about?fields=storageQuota')) {
+        return new Response(JSON.stringify({ storageQuota: { usage: '500', limit: '50000' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          files: [
+            {
+              id: 'empty_vid_808',
+              name: 'incomplete.mp4',
+              mimeType: 'video/mp4',
+              size: '0',
+              hasThumbnail: false,
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const acc = makeAccount('GOOGLE_DRIVE', 808);
+    cloudProviderService.storeTokenForAccount(808, {
+      accessToken: 'tok_schema_808',
+      grantedScopes: acc.grantedScopes,
+    });
+
+    const synced = await cloudProviderService.syncAccountDelta(acc);
+    expect(synced.isIncrementalDelta).toBe(false);
+    expect(localStorage.getItem('ucfm_drive_index_schema_v_808')).toBe('3');
+    expect(localStorage.getItem('ucfm_delta_cursor_v2_808')).toBe('upgraded_cursor_2');
+
+    const zeroByteVideo = synced.files![0];
+    fetchMock.mockClear();
+    await expect(
+      cloudProviderService.fetchAuthenticatedVideoUrl(acc, zeroByteVideo)
+    ).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Expired token without refreshToken must report hasLiveToken === false cleanly
+    cloudProviderService.storeTokenForAccount(808, {
+      accessToken: 'expired_no_refresh_808',
+      expiresAtMillis: Date.now() - 60_000,
+      grantedScopes: acc.grantedScopes,
+    });
+    expect(cloudProviderService.hasLiveToken(808)).toBe(false);
+  });
+
+  it('deduplicates concurrent OAuth refresh calls for the same Drive account', async () => {
+    let tokenRefreshPosts = 0;
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === 'https://oauth2.googleapis.com/token') {
+        tokenRefreshPosts += 1;
+        await new Promise((r) => setTimeout(r, 20));
+        return new Response(JSON.stringify({ access_token: 'dedup_fresh_tok', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('{}', { status: 200 });
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const acc = makeAccount('GOOGLE_DRIVE', 909);
+    cloudProviderService.storeTokenForAccount(909, {
+      accessToken: 'stale_tok_909',
+      refreshToken: 'refresh_tok_909',
+      grantedScopes: acc.grantedScopes,
+    });
+
+    const [t1, t2, t3] = await Promise.all([
+      cloudProviderService.refreshAccountToken(acc),
+      cloudProviderService.refreshAccountToken(acc),
+      cloudProviderService.refreshAccountToken(acc),
+    ]);
+    expect(t1).toBe('dedup_fresh_tok');
+    expect(t2).toBe('dedup_fresh_tok');
+    expect(t3).toBe('dedup_fresh_tok');
+    expect(tokenRefreshPosts).toBe(1);
   });
 });
