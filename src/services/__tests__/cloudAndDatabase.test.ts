@@ -417,77 +417,91 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
   });
 
   it('maps imageMediaMetadata and videoMediaMetadata durationMillis in listRemoteFiles and refreshes metadata on 401 retry', async () => {
-    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url === 'https://oauth2.googleapis.com/token') {
-        return new Response(JSON.stringify({ access_token: 'refreshed_tok_606', expires_in: 3600 }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-      if (url.includes('/files?q=')) {
+    const win = globalThis.window as unknown as { UnifiedCloudBridge?: Record<string, unknown> };
+    const prevBridge = win.UnifiedCloudBridge;
+    win.UnifiedCloudBridge = {
+      getBridgeCapabilitiesJson: () =>
+        JSON.stringify({
+          googleClientIdConfigured: true,
+          googleClientId: 'test-ci-oauth-client.apps.googleusercontent.com',
+        }),
+    };
+
+    try {
+      const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === 'https://oauth2.googleapis.com/token') {
+          return new Response(JSON.stringify({ access_token: 'refreshed_tok_606', expires_in: 3600 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        if (url.includes('/files?q=')) {
+          return new Response(
+            JSON.stringify({
+              files: [
+                {
+                  id: 'vid_606',
+                  name: 'demo.mp4',
+                  mimeType: 'video/mp4',
+                  size: '2048000',
+                  thumbnailLink: 'https://lh3.googleusercontent.com/stale-vid',
+                  videoMediaMetadata: { width: 1920, height: 1080, durationMillis: '95400' },
+                },
+                {
+                  id: 'img_606',
+                  name: 'photo.jpeg',
+                  mimeType: 'image/jpeg',
+                  size: '512000',
+                  imageMediaMetadata: { width: 4000, height: 3000 },
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        // Simulate 401 on expired token during metadata refresh, then 200 on refreshed token
+        const authHeader = (init?.headers as Record<string, string> | undefined)?.Authorization;
+        if (authHeader === 'Bearer expired_tok_606') {
+          return new Response('Unauthorized', { status: 401 });
+        }
         return new Response(
           JSON.stringify({
-            files: [
-              {
-                id: 'vid_606',
-                name: 'demo.mp4',
-                mimeType: 'video/mp4',
-                size: '2048000',
-                thumbnailLink: 'https://lh3.googleusercontent.com/stale-vid',
-                videoMediaMetadata: { width: 1920, height: 1080, durationMillis: '95400' },
-              },
-              {
-                id: 'img_606',
-                name: 'photo.jpeg',
-                mimeType: 'image/jpeg',
-                size: '512000',
-                imageMediaMetadata: { width: 4000, height: 3000 },
-              },
-            ],
+            id: 'vid_606',
+            thumbnailLink: 'https://lh3.googleusercontent.com/fresh-vid-thumb',
+            hasThumbnail: true,
+            videoMediaMetadata: { width: 1920, height: 1080, durationMillis: '95400' },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
-      }
-      // Simulate 401 on expired token during metadata refresh, then 200 on refreshed token
-      const authHeader = (init?.headers as Record<string, string> | undefined)?.Authorization;
-      if (authHeader === 'Bearer expired_tok_606') {
-        return new Response('Unauthorized', { status: 401 });
-      }
-      return new Response(
-        JSON.stringify({
-          id: 'vid_606',
-          thumbnailLink: 'https://lh3.googleusercontent.com/fresh-vid-thumb',
-          hasThumbnail: true,
-          videoMediaMetadata: { width: 1920, height: 1080, durationMillis: '95400' },
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
-    });
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const acc = makeAccount('GOOGLE_DRIVE', 606);
-    cloudProviderService.storeTokenForAccount(606, {
-      accessToken: 'expired_tok_606',
-      refreshToken: 'refresh_tok_606',
-      grantedScopes: acc.grantedScopes,
-    });
+      const acc = makeAccount('GOOGLE_DRIVE', 606);
+      cloudProviderService.storeTokenForAccount(606, {
+        accessToken: 'expired_tok_606',
+        refreshToken: 'refresh_tok_606',
+        grantedScopes: acc.grantedScopes,
+      });
 
-    const files = await cloudProviderService.listRemoteFiles(acc, null);
-    expect(files).toHaveLength(2);
-    expect(files?.[0].durationSeconds).toBeCloseTo(95.4, 2);
-    expect(files?.[0].dimensions).toEqual({ width: 1920, height: 1080 });
-    expect(files?.[1].dimensions).toEqual({ width: 4000, height: 3000 });
+      const files = await cloudProviderService.listRemoteFiles(acc, null);
+      expect(files).toHaveLength(2);
+      expect(files?.[0].durationSeconds).toBeCloseTo(95.4, 2);
+      expect(files?.[0].dimensions).toEqual({ width: 1920, height: 1080 });
+      expect(files?.[1].dimensions).toEqual({ width: 4000, height: 3000 });
 
-    // Force metadata refresh using expired access token -> expect auto-refresh + fresh thumbnailLink
-    cloudProviderService.storeTokenForAccount(606, {
-      accessToken: 'expired_tok_606',
-      refreshToken: 'refresh_tok_606',
-      grantedScopes: acc.grantedScopes,
-    });
-    const refreshedMeta = await cloudProviderService.refreshFileMediaMetadata(acc, files![0], true);
-    expect(refreshedMeta?.thumbnailLink).toBe('https://lh3.googleusercontent.com/fresh-vid-thumb');
-    expect(refreshedMeta?.durationSeconds).toBeCloseTo(95.4, 2);
+      // Force metadata refresh using expired access token -> expect auto-refresh + fresh thumbnailLink
+      cloudProviderService.storeTokenForAccount(606, {
+        accessToken: 'expired_tok_606',
+        refreshToken: 'refresh_tok_606',
+        grantedScopes: acc.grantedScopes,
+      });
+      const refreshedMeta = await cloudProviderService.refreshFileMediaMetadata(acc, files![0], true);
+      expect(refreshedMeta?.thumbnailLink).toBe('https://lh3.googleusercontent.com/fresh-vid-thumb');
+      expect(refreshedMeta?.durationSeconds).toBeCloseTo(95.4, 2);
+    } finally {
+      win.UnifiedCloudBridge = prevBridge;
+    }
   });
 
   it('streams authenticated Drive video using HTTP Range chunks with 206 reassembly and size limit protection', async () => {
@@ -618,36 +632,50 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
   });
 
   it('deduplicates concurrent OAuth refresh calls for the same Drive account', async () => {
-    let tokenRefreshPosts = 0;
-    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url === 'https://oauth2.googleapis.com/token') {
-        tokenRefreshPosts += 1;
-        await new Promise((r) => setTimeout(r, 20));
-        return new Response(JSON.stringify({ access_token: 'dedup_fresh_tok', expires_in: 3600 }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
-      }
-      return new Response('{}', { status: 200 });
-    });
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const win = globalThis.window as unknown as { UnifiedCloudBridge?: Record<string, unknown> };
+    const prevBridge = win.UnifiedCloudBridge;
+    win.UnifiedCloudBridge = {
+      getBridgeCapabilitiesJson: () =>
+        JSON.stringify({
+          googleClientIdConfigured: true,
+          googleClientId: 'test-ci-oauth-client.apps.googleusercontent.com',
+        }),
+    };
 
-    const acc = makeAccount('GOOGLE_DRIVE', 909);
-    cloudProviderService.storeTokenForAccount(909, {
-      accessToken: 'stale_tok_909',
-      refreshToken: 'refresh_tok_909',
-      grantedScopes: acc.grantedScopes,
-    });
+    try {
+      let tokenRefreshPosts = 0;
+      const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === 'https://oauth2.googleapis.com/token') {
+          tokenRefreshPosts += 1;
+          await new Promise((r) => setTimeout(r, 20));
+          return new Response(JSON.stringify({ access_token: 'dedup_fresh_tok', expires_in: 3600 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response('{}', { status: 200 });
+      });
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-    const [t1, t2, t3] = await Promise.all([
-      cloudProviderService.refreshAccountToken(acc),
-      cloudProviderService.refreshAccountToken(acc),
-      cloudProviderService.refreshAccountToken(acc),
-    ]);
-    expect(t1).toBe('dedup_fresh_tok');
-    expect(t2).toBe('dedup_fresh_tok');
-    expect(t3).toBe('dedup_fresh_tok');
-    expect(tokenRefreshPosts).toBe(1);
+      const acc = makeAccount('GOOGLE_DRIVE', 909);
+      cloudProviderService.storeTokenForAccount(909, {
+        accessToken: 'stale_tok_909',
+        refreshToken: 'refresh_tok_909',
+        grantedScopes: acc.grantedScopes,
+      });
+
+      const [t1, t2, t3] = await Promise.all([
+        cloudProviderService.refreshAccountToken(acc),
+        cloudProviderService.refreshAccountToken(acc),
+        cloudProviderService.refreshAccountToken(acc),
+      ]);
+      expect(t1).toBe('dedup_fresh_tok');
+      expect(t2).toBe('dedup_fresh_tok');
+      expect(t3).toBe('dedup_fresh_tok');
+      expect(tokenRefreshPosts).toBe(1);
+    } finally {
+      win.UnifiedCloudBridge = prevBridge;
+    }
   });
 });
