@@ -63,7 +63,7 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
       <div className="flex items-center justify-between mb-2">
         <AccountBadge accountId={file.ref.accountId} />
 
-        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+        <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity duration-150">
           <button
             type="button"
             onClick={(e) => {
@@ -79,6 +79,8 @@ export const FileItemCard: React.FC<FileItemCardProps> = ({
           </button>
 
           <input
+            id={`select-card-${key}`}
+            name={`select-card-${key}`}
             type="checkbox"
             checked={isSelected}
             onChange={(e) => {

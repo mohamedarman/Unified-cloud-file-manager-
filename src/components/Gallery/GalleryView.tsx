@@ -7,15 +7,32 @@ import { getDateGroup, formatDuration } from '../../utils/formatters';
 import { MediaLightbox } from './MediaLightbox';
 import { DriveImage } from '../common/DriveImage';
 import { cloudProviderService } from '../../services/cloudProviderService';
+import { toast } from 'sonner';
 
 interface GalleryViewProps {
   onOpenAddAccount?: () => void;
 }
 
 export const GalleryView: React.FC<GalleryViewProps> = ({ onOpenAddAccount }) => {
-  const { accounts, files, activeAccountId, syncAllAccounts } = useFileManager();
+  const { accounts, files, activeAccountId, syncAccount, syncAllAccounts } = useFileManager();
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [isRefreshingGallery, setIsRefreshingGallery] = useState(false);
+
+  const handleGallerySync = async () => {
+    setIsRefreshingGallery(true);
+    try {
+      if (activeAccountId !== 'ALL') {
+        await syncAccount(activeAccountId);
+      } else {
+        await syncAllAccounts();
+      }
+      toast.success('Google Drive media synchronized');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Failed to synchronize media');
+    } finally {
+      setIsRefreshingGallery(false);
+    }
+  };
 
   const scopedAccounts = useMemo(
     () =>
@@ -106,10 +123,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({ onOpenAddAccount }) =>
             <button
               type="button"
               disabled={isRefreshingGallery}
-              onClick={() => {
-                setIsRefreshingGallery(true);
-                void syncAllAccounts().finally(() => setIsRefreshingGallery(false));
-              }}
+              onClick={() => void handleGallerySync()}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/80 dark:bg-[#121928] text-[#16181D] dark:text-[#EEF0F4] border border-[#DCE0EC] dark:border-[#222C42] font-medium cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3 h-3 ${isRefreshingGallery ? 'animate-spin' : ''}`} />
@@ -120,9 +134,9 @@ export const GalleryView: React.FC<GalleryViewProps> = ({ onOpenAddAccount }) =>
       )}
 
       {/* Media Grid by Date Group */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-28 sm:pb-28 space-y-8 bg-[#F5F6FA] dark:bg-[#0B101B] text-[#16181D] dark:text-[#EEF0F4]">
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 pb-28 sm:pb-28 pt-0 space-y-6 bg-[#F5F6FA] dark:bg-[#0B101B] text-[#16181D] dark:text-[#EEF0F4]">
         {mediaFiles.length === 0 ? (
-          <div className="h-64 flex flex-col items-center justify-center text-[#5A606D] dark:text-[#9DA7BB] text-center">
+          <div className="pt-4 sm:pt-6 h-64 flex flex-col items-center justify-center text-[#5A606D] dark:text-[#9DA7BB] text-center">
             <ImageIcon className="w-10 h-10 stroke-[1.5] text-[#8E95A2] dark:text-[#7D879C] mb-2.5" />
             <p className="font-display font-semibold text-[#16181D] dark:text-[#EEF0F4] text-sm">No photos or videos</p>
             <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] mt-1 max-w-sm">
@@ -132,7 +146,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({ onOpenAddAccount }) =>
         ) : (
           groupedMedia.map((group) => (
             <div key={group.title} className="space-y-3">
-              <div className="flex items-center gap-2 text-[13px] font-medium text-[#5A606D] dark:text-[#9DA7BB] sticky top-0 bg-[#F5F6FA]/95 dark:bg-[#0B101B]/95 backdrop-blur-xs py-1.5 z-10">
+              <div className="flex items-center gap-2 text-[13px] font-medium text-[#5A606D] dark:text-[#9DA7BB] sticky top-0 bg-[#F5F6FA] dark:bg-[#0B101B] pt-3 sm:pt-4 pb-2 z-20">
                 <Calendar className="w-4 h-4 stroke-[1.5] text-[#1E4DD8] dark:text-[#5B8DEF]" />
                 <span>{group.title}</span>
                 <span className="text-[12px] font-mono tabular-nums text-[#8E95A2] dark:text-[#7D879C]">
@@ -199,7 +213,7 @@ export const GalleryView: React.FC<GalleryViewProps> = ({ onOpenAddAccount }) =>
                       )}
 
                       {/* Account Attribution Badge (bottom left) */}
-                      <div className="absolute bottom-2 left-2 z-10">
+                      <div className="absolute bottom-2 left-2 z-10 rounded-md bg-[#FFFFFF]/90 dark:bg-[#0B101B]/80 backdrop-blur-xs px-1.5 py-0.5 border border-[#DCE0EC]/80 dark:border-white/15 shadow-xs">
                         <AccountBadge accountId={file.ref.accountId} />
                       </div>
 

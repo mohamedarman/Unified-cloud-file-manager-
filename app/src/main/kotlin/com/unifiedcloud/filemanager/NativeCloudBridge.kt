@@ -63,6 +63,7 @@ class NativeCloudBridge(
     private val json = Json { ignoreUnknownKeys = true }
     private val encryptedTokens = ConcurrentHashMap<Long, TokenSetEntity>()
     private val pendingOAuthRedirectUri = AtomicReference<String?>(null)
+    private val tokenRefreshLock = Any()
     private val offlineDir: File
         get() = File(context.filesDir, OFFLINE_CACHE_DIR_NAME).apply { mkdirs() }
 
@@ -88,6 +89,7 @@ class NativeCloudBridge(
             put("googleClientIdConfigured", BuildConfig.GOOGLE_OAUTH_CLIENT_ID.isNotBlank())
             put("googleClientId", BuildConfig.GOOGLE_OAUTH_CLIENT_ID)
             put("keystoreAvailable", true)
+            put("nativeThumbnails", true)
         }.toString()
 
     @JavascriptInterface
@@ -281,10 +283,11 @@ class NativeCloudBridge(
     private fun refreshPayloadIfNeeded(
         accountId: Long,
         decrypted: DecryptedTokenPayload,
+        forceRefresh: Boolean = false,
     ): DecryptedTokenPayload {
         val now = System.currentTimeMillis()
         val expiresAt = decrypted.expiresAtEpochMillis ?: 0L
-        val needsRefresh = expiresAt in 1..(now + TOKEN_REFRESH_LEAD_MILLIS)
+        val needsRefresh = forceRefresh || expiresAt in 1..(now + TOKEN_REFRESH_LEAD_MILLIS)
         val storedRefresh = decrypted.refreshToken?.takeIf { it.isNotBlank() }
         if (!needsRefresh || storedRefresh == null) return decrypted
 
@@ -318,6 +321,20 @@ class NativeCloudBridge(
         return updated
     }
 
+    internal fun getLiveAccessToken(
+        accountId: Long,
+        forceRefresh: Boolean = false,
+    ): String? {
+        if (accountId <= 0L) return null
+        val cached = loadEncryptedTokenRow(accountId) ?: return null
+        val decrypted = runCatching { tokenVault.decrypt(cached) }.getOrNull() ?: return null
+        val activePayload =
+            synchronized(tokenRefreshLock) {
+                refreshPayloadIfNeeded(accountId, decrypted, forceRefresh = forceRefresh)
+            }
+        return activePayload.accessToken.takeIf { it.isNotBlank() }
+    }
+
     @JavascriptInterface
     fun revokeAndPurgeAccount(accountId: Long): Boolean {
         if (accountId <= 0L) return false
@@ -337,6 +354,7 @@ class NativeCloudBridge(
                 file.delete()
             }
         }
+        NativeThumbnailHandler.purgeAccountCache(context, accountId)
         return true
     }
 

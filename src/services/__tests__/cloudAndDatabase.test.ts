@@ -2,6 +2,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { databaseService } from '../databaseService';
 import { cloudProviderService, OAuthSessionExpiredError } from '../cloudProviderService';
+import {
+  MAX_CONCURRENT_CDN_THUMB_LOADS,
+  buildNativeThumbnailUrl,
+  isAndroidNativeRuntime,
+  thumbnailCacheService,
+} from '../thumbnailCacheService';
 import { formatDuration } from '../../utils/formatters';
 import { AccountRef, AccountState, CloudFile, PendingOperation } from '../../types';
 
@@ -612,7 +618,7 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
 
     const synced = await cloudProviderService.syncAccountDelta(acc);
     expect(synced.isIncrementalDelta).toBe(false);
-    expect(localStorage.getItem('ucfm_drive_index_schema_v_808')).toBe('3');
+    expect(localStorage.getItem('ucfm_drive_index_schema_v_808')).toBe('4');
     expect(localStorage.getItem('ucfm_delta_cursor_v2_808')).toBe('upgraded_cursor_2');
 
     const zeroByteVideo = synced.files![0];
@@ -675,6 +681,159 @@ describe('CloudProviderService & DatabaseService Truthfulness', () => {
       expect(t3).toBe('dedup_fresh_tok');
       expect(tokenRefreshPosts).toBe(1);
     } finally {
+      win.UnifiedCloudBridge = prevBridge;
+    }
+  });
+
+  it('streams progressive batches from root + dedicated media query across nested Drive folders', async () => {
+    const fetchMock = vi.fn().mockImplementation(async (input: RequestInfo | URL) => {
+      const url = decodeURIComponent(String(input));
+      if (url.includes("'root' in parents")) {
+        return new Response(
+          JSON.stringify({
+            files: [
+              {
+                id: 'folder_root_sub',
+                name: 'Trips',
+                mimeType: 'application/vnd.google-apps.folder',
+                parents: ['0AK_ROOT_ID_1010'],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url.includes("mimeType contains 'image/'")) {
+        return new Response(
+          JSON.stringify({
+            files: [
+              {
+                id: 'nested_photo_1',
+                name: 'alps.jpg',
+                mimeType: 'image/jpeg',
+                size: '42000',
+                parents: ['folder_root_sub'],
+                thumbnailLink: 'https://lh3.googleusercontent.com/alps-thumb',
+              },
+              {
+                id: 'nested_vid_2',
+                name: 'ski.mp4',
+                mimeType: 'video/mp4',
+                size: '52428800',
+                parents: ['folder_root_sub'],
+                videoMediaMetadata: { durationMillis: '18500', width: 1920, height: 1080 },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          files: [
+            {
+              id: 'nested_photo_1',
+              name: 'alps.jpg',
+              mimeType: 'image/jpeg',
+              size: '42000',
+              parents: ['folder_root_sub'],
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const acc = makeAccount('GOOGLE_DRIVE', 1010);
+    cloudProviderService.storeTokenForAccount(1010, {
+      accessToken: 'tok_media_stream_1010',
+      grantedScopes: acc.grantedScopes,
+    });
+
+    const batchSizes: number[] = [];
+    const index = await cloudProviderService.listFullAccountDriveIndex(acc, (batch) => {
+      batchSizes.push(batch.length);
+    });
+
+    expect(batchSizes.length).toBeGreaterThanOrEqual(2);
+    expect(index?.map((f) => f.ref.fileId)).toEqual(
+      expect.arrayContaining(['folder_root_sub', 'nested_photo_1', 'nested_vid_2'])
+    );
+    expect(index?.find((f) => f.ref.fileId === 'folder_root_sub')?.parentFolderId).toBeNull();
+    expect(index?.find((f) => f.ref.fileId === 'nested_vid_2')?.durationSeconds).toBeCloseTo(18.5, 1);
+  });
+
+  it('paces CDN thumbnail concurrency, cancels off-screen aborted waiters, and isolates native thumb URLs', async () => {
+    const prevCreate = URL.createObjectURL;
+    const prevRevoke = URL.revokeObjectURL;
+    const revoked: string[] = [];
+    let counter = 0;
+    URL.createObjectURL = vi.fn(() => {
+      counter += 1;
+      return `blob:thumb-${counter}`;
+    });
+    URL.revokeObjectURL = vi.fn((u: string) => {
+      revoked.push(u);
+    });
+
+    const win = globalThis.window as unknown as { UnifiedCloudBridge?: Record<string, unknown> };
+    const prevBridge = win.UnifiedCloudBridge;
+
+    try {
+      await thumbnailCacheService.clearAll();
+
+      // Verify semaphore enforces MAX_CONCURRENT_CDN_THUMB_LOADS and cleans up aborted waiters
+      const releases: Array<() => void> = [];
+      for (let i = 0; i < MAX_CONCURRENT_CDN_THUMB_LOADS; i += 1) {
+        releases.push(await thumbnailCacheService.acquireCdnSlot());
+      }
+
+      const abortCtrl = new AbortController();
+      const abortedPromise = thumbnailCacheService.acquireCdnSlot(abortCtrl.signal);
+      const validWaitPromise = thumbnailCacheService.acquireCdnSlot();
+      abortCtrl.abort();
+      await expect(abortedPromise).rejects.toThrow(/aborted/i);
+
+      releases.shift()?.();
+      const acquiredAfterRelease = await validWaitPromise;
+      releases.push(acquiredAfterRelease);
+      releases.forEach((rel) => rel());
+
+      // Verify persistent thumbnail cache and per-account purge isolation
+      const f1 = { ...makeFile('GOOGLE_DRIVE', 11, 'pic_1'), mimeType: 'image/jpeg', modifiedTimeMillis: 5000 };
+      const f2 = { ...makeFile('GOOGLE_DRIVE', 22, 'pic_2'), mimeType: 'image/jpeg', modifiedTimeMillis: 5000 };
+      const u1 = await thumbnailCacheService.saveThumbnailBlob(
+        f1,
+        new Blob(['a'], { type: 'image/jpeg' }),
+        { downscale: false }
+      );
+      const u2 = await thumbnailCacheService.saveThumbnailBlob(
+        f2,
+        new Blob(['b'], { type: 'image/jpeg' }),
+        { downscale: false }
+      );
+      expect(u1).toBeTruthy();
+      expect(u2).toBeTruthy();
+
+      await thumbnailCacheService.purgeAccountThumbnails(11);
+      expect(revoked).toContain(u1);
+      expect(revoked).not.toContain(u2);
+      expect(await thumbnailCacheService.getCachedThumbnailUrl(f1)).toBeNull();
+      expect(await thumbnailCacheService.getCachedThumbnailUrl(f2)).toBe(u2);
+
+      // Verify native bridge capability gate and native thumbnail URL formatting
+      win.UnifiedCloudBridge = {
+        getBridgeCapabilitiesJson: () =>
+          JSON.stringify({ bridgeActive: true, platform: 'android-native', nativeThumbnails: true }),
+      };
+      expect(isAndroidNativeRuntime()).toBe(true);
+      const nativeUrl = buildNativeThumbnailUrl(f2, 'https://lh3.googleusercontent.com/test');
+      expect(nativeUrl).toContain('https://appassets.androidplatform.net/native-thumbs/22/pic_2?');
+      expect(nativeUrl).toContain('mime=image%2Fjpeg');
+    } finally {
+      URL.createObjectURL = prevCreate;
+      URL.revokeObjectURL = prevRevoke;
       win.UnifiedCloudBridge = prevBridge;
     }
   });

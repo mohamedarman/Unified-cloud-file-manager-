@@ -298,7 +298,9 @@ export const SyncStatusIndicator: React.FC = () => {
                       </p>
                       <button
                         onClick={() => {
-                          void syncAccount(acc.localId);
+                          void syncAccount(acc.localId).catch((err: unknown) => {
+                            toast.error(err instanceof Error ? err.message : 'Retry sync failed');
+                          });
                         }}
                         className="text-[12px] font-medium underline cursor-pointer"
                       >

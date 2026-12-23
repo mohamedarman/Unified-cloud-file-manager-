@@ -62,7 +62,7 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
         className="px-4 py-3 bg-gradient-to-b from-black/80 to-transparent flex items-center justify-between z-10"
       >
         <div className="flex items-center gap-3 min-w-0">
-          <AccountBadge accountId={currentMedia.ref.accountId} showEmail size="md" />
+          <AccountBadge accountId={currentMedia.ref.accountId} showEmail size="md" tone="light" />
           <span className="font-medium text-sm truncate max-w-md" title={currentMedia.name}>
             {currentMedia.name}
           </span>
@@ -239,31 +239,41 @@ export const MediaLightbox: React.FC<MediaLightboxProps> = ({
       {/* Bottom Thumbnails Strip */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="px-4 py-2.5 bg-gradient-to-t from-black/80 to-transparent flex items-center justify-center gap-2 overflow-x-auto z-10"
+        className="px-4 py-2.5 bg-gradient-to-t from-black/80 to-transparent overflow-x-auto z-10"
       >
-        {mediaFiles.map((m, idx) => (
-          <button
-            type="button"
-            key={cacheKey(m.ref)}
-            onClick={() => onSelectIndex(idx)}
-            className={`relative w-12 h-12 rounded-lg overflow-hidden shrink-0 border-2 transition-colors cursor-pointer bg-[#121928] ${
-              idx === currentIndex
-                ? 'border-[#1E4DD8]'
-                : 'border-transparent opacity-55 hover:opacity-100'
-            }`}
-          >
-            <DriveImage
-              file={m}
-              alt={m.name}
-              className="w-full h-full object-cover"
-              fallback={
-                <span className="w-full h-full flex items-center justify-center text-[12px] font-mono text-[#9DA7BB]">
-                  {m.mimeType.startsWith('video/') ? 'VID' : 'IMG'}
-                </span>
-              }
-            />
-          </button>
-        ))}
+        <div className="flex items-center gap-2 mx-auto w-fit">
+          {(() => {
+            const stripStart = Math.max(0, currentIndex - 20);
+            const stripEnd = Math.min(mediaFiles.length, currentIndex + 21);
+            return mediaFiles.slice(stripStart, stripEnd).map((m, sliceOffset) => {
+              const idx = stripStart + sliceOffset;
+              return (
+                <button
+                  type="button"
+                  key={cacheKey(m.ref)}
+                  onClick={() => onSelectIndex(idx)}
+                  aria-label={`View ${m.name}`}
+                  className={`relative w-12 h-12 rounded-lg overflow-hidden shrink-0 border-2 transition-colors cursor-pointer bg-[#121928] ${
+                    idx === currentIndex
+                      ? 'border-[#1E4DD8]'
+                      : 'border-transparent opacity-55 hover:opacity-100'
+                  }`}
+                >
+                  <DriveImage
+                    file={m}
+                    alt={m.name}
+                    className="w-full h-full object-cover"
+                    fallback={
+                      <span className="w-full h-full flex items-center justify-center text-[12px] font-mono text-[#9DA7BB]">
+                        {m.mimeType.startsWith('video/') ? 'VID' : 'IMG'}
+                      </span>
+                    }
+                  />
+                </button>
+              );
+            });
+          })()}
+        </div>
       </div>
     </div>
   );

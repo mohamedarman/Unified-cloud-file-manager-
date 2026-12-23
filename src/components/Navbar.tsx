@@ -73,6 +73,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           <select
+            id="navbar-drive-filter"
+            name="activeAccountId"
             aria-label="Filter by connected Gmail Drive account"
             value={activeAccountId}
             onChange={(e) => {

@@ -67,7 +67,13 @@ export function useModalManager(): ModalManagerState {
   const openUpload = useCallback(() => setIsUploadOpen(true), []);
   const closeUpload = useCallback(() => setIsUploadOpen(false), []);
 
-  const openAddAccount = useCallback(() => setIsAddAccountOpen(true), []);
+  const openAddAccount = useCallback(() => {
+    setIsCommandPaletteOpen(false);
+    setIsMoreDrawerOpen(false);
+    setQuickLookFile(null);
+    setInspectedFile(null);
+    setIsAddAccountOpen(true);
+  }, []);
   const closeAddAccount = useCallback(() => setIsAddAccountOpen(false), []);
 
   const openNewFolder = useCallback(() => setIsNewFolderOpen(true), []);

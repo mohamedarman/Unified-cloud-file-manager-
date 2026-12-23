@@ -1,5 +1,6 @@
 import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
 import { firebaseAppConfig, getDriveLinkerAuth } from '../firebase';
+import { thumbnailCacheService } from './thumbnailCacheService';
 import {
   AccountRef,
   CloudFile,
@@ -80,16 +81,17 @@ export class OAuthSessionExpiredError extends Error {
 const TOKEN_STORAGE_PREFIX = 'ucfm_oauth_token_v2_';
 const DELTA_TOKEN_PREFIX = 'ucfm_delta_cursor_v2_';
 const INDEX_SCHEMA_VERSION_PREFIX = 'ucfm_drive_index_schema_v_';
-const CURRENT_DRIVE_INDEX_SCHEMA_VERSION = '3';
+const CURRENT_DRIVE_INDEX_SCHEMA_VERSION = '4';
 const PKCE_STATE_KEY = 'ucfm_pkce_state_v1';
 const FIREBASE_LOGIN_PKCE_STATE_KEY = 'ucfm_firebase_login_pkce_v1';
 const ANDROID_OAUTH_REDIRECT_URI = 'com.unifiedcloud.filemanager:/oauth2redirect';
-const MAX_DRIVE_INDEX_ITEMS = 500;
-const MAX_IMAGE_CACHE_ENTRIES = 120;
+const MAX_DRIVE_INDEX_ITEMS = 5000;
+const DRIVE_PAGE_SIZE = 500;
+const MAX_IMAGE_CACHE_ENTRIES = 32;
 const MAX_VIDEO_CACHE_ENTRIES = 6;
 const MAX_CONCURRENT_IMAGE_FETCHES = 4;
 const VIDEO_RANGE_CHUNK_BYTES = 4 * 1024 * 1024;
-const MAX_VIDEO_POSTER_FETCH_BYTES = 25 * 1024 * 1024;
+const MAX_VIDEO_POSTER_FETCH_BYTES = 40 * 1024 * 1024;
 const MAX_VIDEO_STREAM_BUFFER_BYTES = 250 * 1024 * 1024;
 const METADATA_REFRESH_TTL_MS = 5 * 60 * 1000;
 const DRIVE_FILE_FIELDS =
@@ -375,7 +377,10 @@ class CloudProviderService {
   public getCachedImageUrl(file: CloudFile): string | null {
     if (file.contentDataUrl) return file.contentDataUrl;
     const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
-    return this.imageBlobUrlCache.get(key) ?? null;
+    return (
+      this.imageBlobUrlCache.get(key) ??
+      thumbnailCacheService.getFastMemoryThumbnailUrl(file)
+    );
   }
 
   public getCachedVideoUrl(file: CloudFile): { url: string; totalBytes: number } | null {
@@ -413,6 +418,7 @@ class CloudProviderService {
         this.mediaMetadataCache.delete(key);
       }
     }
+    void thumbnailCacheService.purgeAccountThumbnails(accountId);
   }
 
   public subscribeImageCache(file: CloudFile, listener: (url: string) => void): () => void {
@@ -433,6 +439,13 @@ class CloudProviderService {
     };
   }
 
+  private notifyImageCacheListeners(key: string, objectUrl: string): void {
+    const listeners = this.imageCacheListeners.get(key);
+    if (listeners) {
+      listeners.forEach((cb) => cb(objectUrl));
+    }
+  }
+
   private storeImageCacheEntry(key: string, objectUrl: string): void {
     if (this.imageBlobUrlCache.size >= MAX_IMAGE_CACHE_ENTRIES) {
       const oldestKey = this.imageBlobUrlCache.keys().next().value;
@@ -445,10 +458,7 @@ class CloudProviderService {
       }
     }
     this.imageBlobUrlCache.set(key, objectUrl);
-    const listeners = this.imageCacheListeners.get(key);
-    if (listeners) {
-      listeners.forEach((cb) => cb(objectUrl));
-    }
+    this.notifyImageCacheListeners(key, objectUrl);
   }
 
   private storeVideoCacheEntry(key: string, url: string, totalBytes: number): void {
@@ -512,18 +522,25 @@ class CloudProviderService {
   public async fetchAuthenticatedImageUrl(
     account: AccountRef | undefined,
     file: CloudFile,
-    options?: { maxBytes?: number; signal?: AbortSignal }
+    options?: { maxBytes?: number; signal?: AbortSignal; forThumbnail?: boolean }
   ): Promise<string | null> {
     if (file.contentDataUrl) return file.contentDataUrl;
     if (!account || !file.mimeType.startsWith('image/')) return null;
     if (typeof file.sizeBytes === 'number' && file.sizeBytes <= 0) return null;
 
     const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
-    const cached = this.imageBlobUrlCache.get(key);
-    if (cached) {
+    const fullResCached = this.imageBlobUrlCache.get(key);
+    if (fullResCached) {
       this.imageBlobUrlCache.delete(key);
-      this.imageBlobUrlCache.set(key, cached);
-      return cached;
+      this.imageBlobUrlCache.set(key, fullResCached);
+      return fullResCached;
+    }
+
+    if (options?.forThumbnail) {
+      const cachedThumb = await thumbnailCacheService.getCachedThumbnailUrl(file);
+      if (cachedThumb) {
+        return cachedThumb;
+      }
     }
 
     if (
@@ -534,7 +551,8 @@ class CloudProviderService {
       return null;
     }
 
-    const existingInFlight = this.imageFetchInFlight.get(key);
+    const cacheKeyInFlight = options?.forThumbnail ? `${key}:thumb` : key;
+    const existingInFlight = this.imageFetchInFlight.get(cacheKeyInFlight);
     if (existingInFlight) {
       return existingInFlight;
     }
@@ -553,6 +571,15 @@ class CloudProviderService {
         }
         const blob = await res.blob();
         if (!blob || blob.size === 0) return null;
+
+        if (options?.forThumbnail) {
+          const thumbUrl = await thumbnailCacheService.saveThumbnailBlob(file, blob);
+          if (thumbUrl) {
+            this.notifyImageCacheListeners(key, thumbUrl);
+            return thumbUrl;
+          }
+        }
+
         if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
           return null;
         }
@@ -562,11 +589,11 @@ class CloudProviderService {
       } catch {
         return null;
       } finally {
-        this.imageFetchInFlight.delete(key);
+        this.imageFetchInFlight.delete(cacheKeyInFlight);
       }
     });
 
-    this.imageFetchInFlight.set(key, fetchPromise);
+    this.imageFetchInFlight.set(cacheKeyInFlight, fetchPromise);
     return fetchPromise;
   }
 
@@ -726,6 +753,119 @@ class CloudProviderService {
     return loadPromise;
   }
 
+  private async extractVideoPosterFromUrl(
+    file: CloudFile,
+    key: string,
+    videoUrl: string
+  ): Promise<{
+    thumbnailUrl: string | null;
+    durationSeconds?: number;
+    dimensions?: { width: number; height: number };
+  }> {
+    return await new Promise((resolve) => {
+      const video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+
+      let settled = false;
+      const finish = (res: {
+        thumbnailUrl: string | null;
+        durationSeconds?: number;
+        dimensions?: { width: number; height: number };
+      }) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeoutId);
+        video.onloadedmetadata = null;
+        video.onseeked = null;
+        video.onloadeddata = null;
+        video.onerror = null;
+        video.src = '';
+        resolve(res);
+      };
+
+      const timeoutId = window.setTimeout(() => finish({ thumbnailUrl: null }), 12000);
+
+      const captureFrame = () => {
+        try {
+          const w = video.videoWidth || 320;
+          const h = video.videoHeight || 180;
+          const canvas = document.createElement('canvas');
+          const scale = Math.min(1, 480 / Math.max(w, h));
+          canvas.width = Math.max(1, Math.round(w * scale));
+          canvas.height = Math.max(1, Math.round(h * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            finish({
+              thumbnailUrl: null,
+              durationSeconds:
+                Number.isFinite(video.duration) && video.duration > 0
+                  ? video.duration
+                  : undefined,
+            });
+            return;
+          }
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(
+            (blob) => {
+              const durationSeconds =
+                Number.isFinite(video.duration) && video.duration > 0
+                  ? video.duration
+                  : undefined;
+              const dimensions =
+                video.videoWidth > 0 && video.videoHeight > 0
+                  ? { width: video.videoWidth, height: video.videoHeight }
+                  : undefined;
+              if (!blob) {
+                finish({ thumbnailUrl: null, durationSeconds, dimensions });
+                return;
+              }
+              void thumbnailCacheService
+                .saveThumbnailBlob(file, blob, { downscale: false })
+                .then((savedUrl) => {
+                  const posterUrl = savedUrl || URL.createObjectURL(blob);
+                  this.notifyImageCacheListeners(key, posterUrl);
+                  finish({ thumbnailUrl: posterUrl, durationSeconds, dimensions });
+                })
+                .catch(() => {
+                  const posterUrl = URL.createObjectURL(blob);
+                  this.notifyImageCacheListeners(key, posterUrl);
+                  finish({ thumbnailUrl: posterUrl, durationSeconds, dimensions });
+                });
+            },
+            'image/jpeg',
+            0.84
+          );
+        } catch {
+          finish({ thumbnailUrl: null });
+        }
+      };
+
+      video.onloadedmetadata = () => {
+        const dur = video.duration;
+        const targetTime = Number.isFinite(dur) && dur > 0 ? Math.min(0.5, dur * 0.2) : 0;
+        if (targetTime > 0) {
+          try {
+            video.currentTime = targetTime;
+            return;
+          } catch {
+            // fall back to loadeddata
+          }
+        }
+        captureFrame();
+      };
+      video.onseeked = captureFrame;
+      video.onloadeddata = () => {
+        if (video.readyState >= 2 && !video.seeking) {
+          captureFrame();
+        }
+      };
+      video.onerror = () => finish({ thumbnailUrl: null });
+      video.src = videoUrl;
+    });
+  }
+
   /**
    * Captures a real first-frame JPEG thumbnail and video duration from an authenticated
    * video stream when Google Drive's external `thumbnailLink` is unavailable or blocked.
@@ -740,9 +880,14 @@ class CloudProviderService {
     dimensions?: { width: number; height: number };
   }> {
     const key = `${file.ref.provider}:${file.ref.accountId}:${file.ref.fileId}`;
-    const existingThumb = this.imageBlobUrlCache.get(key);
+    const existingThumb =
+      thumbnailCacheService.getFastMemoryThumbnailUrl(file) ?? this.imageBlobUrlCache.get(key);
     if (existingThumb) {
       return { thumbnailUrl: existingThumb };
+    }
+    const persistedThumb = await thumbnailCacheService.getCachedThumbnailUrl(file);
+    if (persistedThumb) {
+      return { thumbnailUrl: persistedThumb };
     }
     if (
       !account ||
@@ -754,15 +899,51 @@ class CloudProviderService {
     }
 
     const maxBytes = options?.maxBytes ?? MAX_VIDEO_POSTER_FETCH_BYTES;
-    if (typeof file.sizeBytes === 'number' && file.sizeBytes > maxBytes) {
-      return { thumbnailUrl: null };
-    }
-
     const existingTask = this.videoPosterInFlight.get(key);
     if (existingTask) return existingTask;
 
     const task = this.withImageFetchSlot(async () => {
       try {
+        const mimeLower = file.mimeType.toLowerCase();
+        const supportsOpeningRange =
+          mimeLower.includes('mp4') ||
+          mimeLower.includes('quicktime') ||
+          mimeLower.includes('webm');
+
+        // For large MP4/MOV/WebM videos, attempt opening 4 MB keyframe extraction first
+        if (supportsOpeningRange && (file.sizeBytes ?? 0) > VIDEO_RANGE_CHUNK_BYTES) {
+          const headRes = await this.fetchWithAuthRetry(account, (token) => ({
+            url: `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.ref.fileId)}?alt=media`,
+            init: {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Range: `bytes=0-${VIDEO_RANGE_CHUNK_BYTES - 1}`,
+              },
+              signal: options?.signal,
+            },
+          }));
+          if (headRes && headRes.ok) {
+            const headBuffer = await headRes.arrayBuffer();
+            if (headBuffer.byteLength > 0) {
+              const headUrl = URL.createObjectURL(
+                new Blob([headBuffer], { type: file.mimeType || 'video/mp4' })
+              );
+              try {
+                const headResult = await this.extractVideoPosterFromUrl(file, key, headUrl);
+                if (headResult.thumbnailUrl) {
+                  return headResult;
+                }
+              } finally {
+                URL.revokeObjectURL(headUrl);
+              }
+            }
+          }
+        }
+
+        if (typeof file.sizeBytes === 'number' && file.sizeBytes > maxBytes) {
+          return { thumbnailUrl: null };
+        }
+
         const videoData = await this.fetchAuthenticatedVideoUrl(account, file, {
           maxBytes,
           signal: options?.signal,
@@ -771,103 +952,7 @@ class CloudProviderService {
           return { thumbnailUrl: null };
         }
 
-        return await new Promise<{
-          thumbnailUrl: string | null;
-          durationSeconds?: number;
-          dimensions?: { width: number; height: number };
-        }>((resolve) => {
-          const video = document.createElement('video');
-          video.muted = true;
-          video.playsInline = true;
-          video.preload = 'metadata';
-
-          let settled = false;
-          const finish = (res: {
-            thumbnailUrl: string | null;
-            durationSeconds?: number;
-            dimensions?: { width: number; height: number };
-          }) => {
-            if (settled) return;
-            settled = true;
-            window.clearTimeout(timeoutId);
-            video.onloadedmetadata = null;
-            video.onseeked = null;
-            video.onloadeddata = null;
-            video.onerror = null;
-            video.src = '';
-            resolve(res);
-          };
-
-          const timeoutId = window.setTimeout(() => finish({ thumbnailUrl: null }), 12000);
-
-          const captureFrame = () => {
-            try {
-              const w = video.videoWidth || 320;
-              const h = video.videoHeight || 180;
-              const canvas = document.createElement('canvas');
-              const scale = Math.min(1, 480 / Math.max(w, h));
-              canvas.width = Math.max(1, Math.round(w * scale));
-              canvas.height = Math.max(1, Math.round(h * scale));
-              const ctx = canvas.getContext('2d');
-              if (!ctx) {
-                finish({
-                  thumbnailUrl: null,
-                  durationSeconds:
-                    Number.isFinite(video.duration) && video.duration > 0
-                      ? video.duration
-                      : undefined,
-                });
-                return;
-              }
-              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-              canvas.toBlob(
-                (blob) => {
-                  const durationSeconds =
-                    Number.isFinite(video.duration) && video.duration > 0
-                      ? video.duration
-                      : undefined;
-                  const dimensions =
-                    video.videoWidth > 0 && video.videoHeight > 0
-                      ? { width: video.videoWidth, height: video.videoHeight }
-                      : undefined;
-                  if (!blob) {
-                    finish({ thumbnailUrl: null, durationSeconds, dimensions });
-                    return;
-                  }
-                  const posterUrl = URL.createObjectURL(blob);
-                  this.storeImageCacheEntry(key, posterUrl);
-                  finish({ thumbnailUrl: posterUrl, durationSeconds, dimensions });
-                },
-                'image/jpeg',
-                0.82
-              );
-            } catch {
-              finish({ thumbnailUrl: null });
-            }
-          };
-
-          video.onloadedmetadata = () => {
-            const dur = video.duration;
-            const targetTime = Number.isFinite(dur) && dur > 0 ? Math.min(0.5, dur * 0.2) : 0;
-            if (targetTime > 0) {
-              try {
-                video.currentTime = targetTime;
-                return;
-              } catch {
-                // fall back to loadeddata
-              }
-            }
-            captureFrame();
-          };
-          video.onseeked = captureFrame;
-          video.onloadeddata = () => {
-            if (video.readyState >= 2 && !video.seeking) {
-              captureFrame();
-            }
-          };
-          video.onerror = () => finish({ thumbnailUrl: null });
-          video.src = videoData.url;
-        });
+        return await this.extractVideoPosterFromUrl(file, key, videoData.url);
       } catch {
         return { thumbnailUrl: null };
       } finally {
@@ -1552,17 +1637,20 @@ class CloudProviderService {
     account: AccountRef,
     query: string,
     isRootListing: boolean,
-    maxPages = 5
+    maxPages = 10,
+    onPage?: (pageItems: CloudFile[]) => void,
+    orderBy = 'folder,modifiedTime desc'
   ): Promise<CloudFile[] | null> {
     const q = encodeURIComponent(query);
     const fields = encodeURIComponent(`nextPageToken,files(${DRIVE_FILE_FIELDS})`);
+    const encodedOrderBy = encodeURIComponent(orderBy);
     const collected: CloudFile[] = [];
     let pageToken: string | undefined;
 
     for (let page = 0; page < maxPages; page += 1) {
       const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
       const res = await this.fetchWithAuthRetry(account, (token) => ({
-        url: `https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=100&corpora=user&spaces=drive&includeItemsFromAllDrives=true&supportsAllDrives=true&orderBy=folder,modifiedTime desc&fields=${fields}${pageParam}`,
+        url: `https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=${DRIVE_PAGE_SIZE}&corpora=user&spaces=drive&includeItemsFromAllDrives=true&supportsAllDrives=true&orderBy=${encodedOrderBy}&fields=${fields}${pageParam}`,
         init: { headers: { Authorization: `Bearer ${token}` } },
       }));
       if (!res) {
@@ -1578,11 +1666,17 @@ class CloudProviderService {
       }
       const data = await res.json();
       const rawFiles = Array.isArray(data?.files) ? data.files : [];
+      const pageItems: CloudFile[] = [];
       for (const item of rawFiles as Array<Record<string, unknown>>) {
         if (isRootListing && Array.isArray(item.parents) && item.parents[0]) {
           this.rootFolderIdsByAccount.set(account.localId, String(item.parents[0]));
         }
-        collected.push(mapDriveFileItem(account.localId, item, isRootListing));
+        const mapped = mapDriveFileItem(account.localId, item, isRootListing);
+        collected.push(mapped);
+        pageItems.push(mapped);
+      }
+      if (onPage && pageItems.length > 0) {
+        onPage(pageItems);
       }
       const next = typeof data?.nextPageToken === 'string' ? data.nextPageToken : '';
       if (!next || collected.length >= MAX_DRIVE_INDEX_ITEMS) {
@@ -1605,38 +1699,84 @@ class CloudProviderService {
       account,
       `${parentClause} and trashed = false`,
       parentFolderId === null,
-      5
+      4
     );
   }
 
   /**
-   * Indexes root items (normalized to `parentFolderId: null`) plus subfolder/media items
-   * across the connected Google Drive so both Files and Media Gallery populate immediately.
+   * Indexes root items (normalized to `parentFolderId: null`), a dedicated media stream
+   * covering up to 5,000 photos and videos across all nested folders, and recent general items.
    */
-  public async listFullAccountDriveIndex(account: AccountRef): Promise<CloudFile[] | null> {
-    const [rootFiles, allDriveFiles] = await Promise.all([
-      this.listRemoteFiles(account, null),
-      this.queryDriveFilesPaginated(account, 'trashed = false', false, 5),
+  public async listFullAccountDriveIndex(
+    account: AccountRef,
+    onBatch?: (files: CloudFile[]) => void
+  ): Promise<CloudFile[] | null> {
+    const mergedById = new Map<string, CloudFile>();
+    const rootItemIds = new Set<string>();
+
+    const normalizeAndMerge = (items: CloudFile[], markAsRoot: boolean) => {
+      const knownRootId = this.rootFolderIdsByAccount.get(account.localId);
+      for (const item of items) {
+        if (markAsRoot) {
+          rootItemIds.add(item.ref.fileId);
+          mergedById.set(item.ref.fileId, { ...item, parentFolderId: null });
+        } else if (!mergedById.has(item.ref.fileId)) {
+          const normalizedParent =
+            knownRootId && item.parentFolderId === knownRootId ? null : item.parentFolderId;
+          mergedById.set(item.ref.fileId, {
+            ...item,
+            parentFolderId: normalizedParent,
+          });
+        }
+      }
+      if (markAsRoot && knownRootId) {
+        for (const [id, existing] of mergedById.entries()) {
+          if (existing.parentFolderId === knownRootId && !rootItemIds.has(id)) {
+            mergedById.set(id, { ...existing, parentFolderId: null });
+          }
+        }
+      }
+      if (onBatch && mergedById.size > 0) {
+        onBatch(Array.from(mergedById.values()));
+      }
+    };
+
+    const [rootFiles, mediaFiles, allDriveFiles] = await Promise.all([
+      this.queryDriveFilesPaginated(
+        account,
+        `'root' in parents and trashed = false`,
+        true,
+        4,
+        (pageItems) => normalizeAndMerge(pageItems, true)
+      ),
+      this.queryDriveFilesPaginated(
+        account,
+        `(mimeType contains 'image/' or mimeType contains 'video/') and trashed = false`,
+        false,
+        10,
+        (pageItems) => normalizeAndMerge(pageItems, false),
+        'modifiedTime desc'
+      ),
+      this.queryDriveFilesPaginated(
+        account,
+        'trashed = false',
+        false,
+        4,
+        (pageItems) => normalizeAndMerge(pageItems, false),
+        'modifiedTime desc'
+      ),
     ]);
 
-    if (!rootFiles && !allDriveFiles) {
+    if (!rootFiles && !mediaFiles && !allDriveFiles) {
       return null;
     }
 
-    const mergedById = new Map<string, CloudFile>();
-    const knownRootId = this.rootFolderIdsByAccount.get(account.localId);
-
-    for (const f of rootFiles || []) {
-      mergedById.set(f.ref.fileId, f);
-    }
-    for (const f of allDriveFiles || []) {
-      if (!mergedById.has(f.ref.fileId)) {
-        const normalizedParent =
-          knownRootId && f.parentFolderId === knownRootId ? null : f.parentFolderId;
-        mergedById.set(f.ref.fileId, {
-          ...f,
-          parentFolderId: normalizedParent,
-        });
+    const finalRootId = this.rootFolderIdsByAccount.get(account.localId);
+    if (finalRootId) {
+      for (const [id, entry] of mergedById.entries()) {
+        if (entry.parentFolderId === finalRootId) {
+          mergedById.set(id, { ...entry, parentFolderId: null });
+        }
       }
     }
 
@@ -1672,7 +1812,7 @@ class CloudProviderService {
 
   public async syncAccountDelta(
     account: AccountRef,
-    options?: { forceFullSync?: boolean }
+    options?: { forceFullSync?: boolean; onBatch?: (files: CloudFile[]) => void }
   ): Promise<{
     latencyMs: number;
     files: CloudFile[] | null;
@@ -1703,7 +1843,7 @@ class CloudProviderService {
           url: 'https://www.googleapis.com/drive/v3/changes/startPageToken',
           init: { headers: { Authorization: `Bearer ${activeToken}` } },
         })),
-        this.listFullAccountDriveIndex(account),
+        this.listFullAccountDriveIndex(account, options?.onBatch),
         this.fetchLiveQuota(account),
       ]);
       if (startRes?.ok) {

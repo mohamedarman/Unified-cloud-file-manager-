@@ -297,7 +297,10 @@ export const MultiCloudDashboardView: React.FC<MultiCloudDashboardViewProps> = (
           <div className="relative flex-1 flex items-center">
             <Search className="w-4 h-4 stroke-[1.5] text-[#767D8C] dark:text-[#737D91] absolute left-3 pointer-events-none" />
             <input
+              id="overview-quick-search"
+              name="quickSearch"
               type="text"
+              aria-label="Search filenames across connected Gmail Drives"
               value={quickSearch}
               onChange={(e) => setQuickSearch(e.target.value)}
               placeholder="Search filenames across connected Gmail Drives..."

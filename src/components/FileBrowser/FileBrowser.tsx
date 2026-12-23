@@ -486,6 +486,8 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           {/* Compact Account Selector for Mobile / Tablet */}
           {accounts.length > 0 && (
             <select
+              id="file-browser-account-filter"
+              name="browserAccountFilter"
               aria-label="Filter files by Gmail Drive account"
               value={activeAccountId}
               onChange={(e) => {
@@ -557,6 +559,9 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           <div className="flex items-center gap-1.5 text-[12px]">
             <ArrowUpDown className="w-3.5 h-3.5 stroke-[1.5] text-[#5A606D] dark:text-[#9DA7BB]" />
             <select
+              id="file-browser-sort"
+              name="fileSortBy"
+              aria-label="Sort files"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               className="bg-[#FFFFFF] dark:bg-[#121928] border border-[#DCE0EC] dark:border-[#222C42] rounded-lg px-2.5 py-1.5 text-[12px] text-[#16181D] dark:text-[#EEF0F4] outline-none hover:bg-[#F5F6FA] dark:hover:bg-[#182236] cursor-pointer transition-colors"
@@ -922,8 +927,10 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#F5F6FA] dark:bg-[#0B101B] border-b border-[#DCE0EC] dark:border-[#222C42] text-[12px] font-medium text-[#5A606D] dark:text-[#9DA7BB]">
-                  <th className="w-10 px-3 py-2.5 text-center">
+                  <th className="w-9 sm:w-10 px-2 sm:px-3 py-2.5 text-center">
                     <input
+                      id="file-browser-select-all"
+                      name="selectAllFiles"
                       type="checkbox"
                       checked={isAllSelected}
                       onChange={handleToggleSelectAll}
@@ -931,11 +938,11 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                       className="w-4 h-4 rounded accent-[#1E4DD8] cursor-pointer"
                     />
                   </th>
-                  <th className="px-3 py-2.5 font-medium">Name</th>
-                  <th className="px-3 py-2.5 font-medium">Gmail Drive</th>
+                  <th className="px-2 sm:px-3 py-2.5 font-medium">Name</th>
+                  <th className="px-3 py-2.5 font-medium hidden sm:table-cell">Gmail Drive</th>
                   <th className="px-3 py-2.5 font-medium hidden sm:table-cell">Last modified</th>
                   <th className="px-3 py-2.5 font-medium hidden md:table-cell">Size</th>
-                  <th className="px-3 py-2.5 font-medium text-right">Actions</th>
+                  <th className="px-2 sm:px-3 py-2.5 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>

@@ -345,7 +345,13 @@ private fun createWebView(
             handleWebViewDownload(this, context, url, userAgent, contentDisposition, mimeType)
         }
         webChromeClient = createWebChromeClient(callbacks.onLaunchFileChooser)
-        webViewClient = createWebViewClient(context, assetLoader, callbacks)
+        webViewClient =
+            createWebViewClient(
+                context = context,
+                assetLoader = assetLoader,
+                nativeThumbnailHandler = NativeThumbnailHandler.create(context, nativeBridge),
+                callbacks = callbacks,
+            )
     }
 }
 
@@ -467,6 +473,7 @@ private fun createWebChromeClient(
 private fun createWebViewClient(
     context: Context,
     assetLoader: WebViewAssetLoader,
+    nativeThumbnailHandler: NativeThumbnailHandler,
     callbacks: WebViewCallbacks,
 ) = object : WebViewClient() {
     override fun shouldOverrideUrlLoading(
@@ -499,7 +506,16 @@ private fun createWebViewClient(
     override fun shouldInterceptRequest(
         view: WebView?,
         request: WebResourceRequest?,
-    ): WebResourceResponse? = request?.url?.let { assetLoader.shouldInterceptRequest(it) }
+    ): WebResourceResponse? {
+        val url = request?.url ?: return null
+        if (url.scheme == "https" &&
+            url.host == ASSET_DOMAIN &&
+            url.path?.startsWith(NativeThumbnailHandler.PATH_PREFIX) == true
+        ) {
+            return nativeThumbnailHandler.handleRequest(url)
+        }
+        return assetLoader.shouldInterceptRequest(url)
+    }
 
     override fun onPageFinished(
         view: WebView?,

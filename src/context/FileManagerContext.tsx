@@ -35,6 +35,7 @@ import {
   VerifiedProviderAccount,
 } from '../services/cloudProviderService';
 import { offlineCacheService, OfflineCacheStats } from '../services/offlineCacheService';
+import { thumbnailCacheService } from '../services/thumbnailCacheService';
 import { useAuth } from './AuthContext';
 import { databaseService } from '../services/databaseService';
 
@@ -201,6 +202,26 @@ function safePersistFirestore(fn: () => Promise<void>, label: string): void {
   });
 }
 
+function mergeAccountRemoteFiles(
+  prev: CloudFile[],
+  accountId: LocalAccountId,
+  remoteFiles: CloudFile[]
+): CloudFile[] {
+  const existingMap = new Map(prev.map((f) => [cacheKey(f.ref), f]));
+  const mergedRemote = remoteFiles.map((rf) => {
+    const old = existingMap.get(cacheKey(rf.ref));
+    return old
+      ? {
+          ...rf,
+          isOfflineAvailable: old.isOfflineAvailable,
+          contentDataUrl: old.contentDataUrl,
+          previewText: old.previewText,
+        }
+      : rf;
+  });
+  return [...mergedRemote, ...prev.filter((f) => f.ref.accountId !== accountId)];
+}
+
 export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   function safeGetItem<T>(key: string, fallback: T): T {
     try {
@@ -313,6 +334,14 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     localAccountsDirtyRef.current = false;
     setAccounts(localAccs);
     setFiles(localFiles);
+
+    void (async () => {
+      const idbFiles = await thumbnailCacheService.loadCachedFileIndex(userId);
+      if (active && idbFiles && idbFiles.length > localFiles.length && !localAccountsDirtyRef.current) {
+        setFiles(idbFiles.filter((f) => f.ref?.provider === 'GOOGLE_DRIVE'));
+      }
+    })();
+
     const localCaps = safeGetItem(capabilitiesKey, defaultCapabilities);
     const mergedLocalCaps: Record<number, ProviderCapabilities> = { ...localCaps };
     localAccs.forEach((acc) => {
@@ -341,6 +370,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
             setAccounts(remote.accounts);
             setFiles(remote.files);
             setQuotas(remote.quotas);
+            void thumbnailCacheService.saveCachedFileIndex(userId, remote.files);
             const rebuiltCaps: Record<number, ProviderCapabilities> = {};
             remote.accounts.forEach((acc) => {
               rebuiltCaps[acc.localId] = buildCapabilitiesForProvider(acc.provider, acc.grantedScopes);
@@ -400,7 +430,16 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
 
   useEffect(() => {
     if (hydratedUserId !== userId) return;
-    safeSetItem(filesKey, files);
+    void thumbnailCacheService.saveCachedFileIndex(userId, files);
+    try {
+      localStorage.setItem(filesKey, JSON.stringify(files));
+    } catch {
+      try {
+        localStorage.setItem(filesKey, JSON.stringify(files.slice(0, 1200)));
+      } catch (e) {
+        console.error(`Failed to sync ${filesKey} to localStorage:`, e);
+      }
+    }
   }, [files, filesKey, hydratedUserId, userId]);
 
   useEffect(() => {
@@ -754,26 +793,13 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       try {
         const deltaResult = await cloudProviderService.syncAccountDelta(targetAccount, {
           forceFullSync: true,
+          onBatch: (partialFiles) => {
+            setFiles((prev) => mergeAccountRemoteFiles(prev, targetId, partialFiles));
+          },
         });
         const remoteFiles = deltaResult.files ?? [];
-        setFiles((prev) => {
-          const existingMap = new Map(prev.map((f) => [cacheKey(f.ref), f]));
-          const mergedRemote = remoteFiles.map((rf) => {
-            const old = existingMap.get(cacheKey(rf.ref));
-            return old
-              ? {
-                  ...rf,
-                  isOfflineAvailable: old.isOfflineAvailable,
-                  contentDataUrl: old.contentDataUrl,
-                  previewText: old.previewText,
-                }
-              : rf;
-          });
-          return [...mergedRemote, ...prev.filter((f) => f.ref.accountId !== targetId)];
-        });
-        remoteFiles.forEach((f) =>
-          safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
-        );
+        setFiles((prev) => mergeAccountRemoteFiles(prev, targetId, remoteFiles));
+        safePersistFirestore(() => databaseService.saveFilesBatch(remoteFiles), 'saveFilesBatch');
         if (deltaResult.quota) {
           setQuotas((prev) => ({ ...prev, [targetId]: deltaResult.quota! }));
           safePersistFirestore(() => databaseService.saveQuota(deltaResult.quota!), 'saveQuota');
@@ -1065,6 +1091,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
     setPendingOperations((prev) => prev.filter((op) => op.accountId !== accountId));
 
     void offlineCacheService.purgeAccountCache(accountId).then(() => refreshOfflineStats());
+    void thumbnailCacheService.purgeAccountThumbnails(accountId);
     void cloudProviderService.revokeAccountToken(account);
 
     setFiles((prev) => prev.filter((f) => f.ref.accountId !== accountId));
@@ -2227,6 +2254,7 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
       console.warn('Failed to clear scoped storage on reset:', e);
     }
     void offlineCacheService.clearAll().then(() => refreshOfflineStats());
+    void thumbnailCacheService.clearAll();
     safePersistFirestore(() => databaseService.wipeUserWorkspace(), 'wipeUserWorkspace');
     setAccounts(defaultAccounts);
     setFiles(defaultFiles);
@@ -2271,6 +2299,9 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         quota: liveQuota,
       } = await cloudProviderService.syncAccountDelta(account, {
         forceFullSync: !hasCachedAccountFiles,
+        onBatch: (partialFiles) => {
+          setFiles((prev) => mergeAccountRemoteFiles(prev, accountId, partialFiles));
+        },
       });
 
       let syncedItemsCount = 0;
@@ -2299,31 +2330,14 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
           syncedItemsCount = next.filter((f) => f.ref.accountId === accountId && !f.isTrashed).length;
           return next;
         });
-        changedFiles.forEach((f) =>
-          safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
-        );
+        safePersistFirestore(() => databaseService.saveFilesBatch(changedFiles), 'saveFilesBatch');
       } else if (remoteFullFiles !== null) {
         setFiles((prev) => {
-          const existingMap = new Map(prev.map((f) => [cacheKey(f.ref), f]));
-          const mergedRemote = remoteFullFiles.map((rf) => {
-            const old = existingMap.get(cacheKey(rf.ref));
-            return old
-              ? {
-                  ...rf,
-                  isOfflineAvailable: old.isOfflineAvailable,
-                  contentDataUrl: old.contentDataUrl,
-                  previewText: old.previewText,
-                }
-              : rf;
-          });
-          const otherAccountFiles = prev.filter((f) => f.ref.accountId !== accountId);
-          const next = [...mergedRemote, ...otherAccountFiles];
+          const next = mergeAccountRemoteFiles(prev, accountId, remoteFullFiles);
           syncedItemsCount = next.filter((f) => f.ref.accountId === accountId && !f.isTrashed).length;
           return next;
         });
-        remoteFullFiles.forEach((f) =>
-          safePersistFirestore(() => databaseService.saveFile(f), 'saveFile')
-        );
+        safePersistFirestore(() => databaseService.saveFilesBatch(remoteFullFiles), 'saveFilesBatch');
       }
 
       if (liveQuota) {

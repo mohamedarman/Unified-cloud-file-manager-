@@ -313,6 +313,27 @@ export const databaseService = {
     }
   },
 
+  async saveFilesBatch(files: CloudFile[]): Promise<void> {
+    if (files.length === 0) return;
+    const uid = requireActiveFirestoreUid('users/<unauthenticated>/files/batch');
+    const path = `users/${uid}/files`;
+    const BATCH_LIMIT = 400;
+    try {
+      for (let i = 0; i < files.length; i += BATCH_LIMIT) {
+        const chunk = files.slice(i, i + BATCH_LIMIT);
+        const batch = writeBatch(db);
+        for (const file of chunk) {
+          const docId = encodeDocId(cacheKey(file.ref));
+          batch.set(doc(db, 'users', uid, 'files', docId), sanitizeForFirestore(file));
+        }
+        await batch.commit();
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+      throw error;
+    }
+  },
+
   async removeFile(file: CloudFile): Promise<void> {
     const docId = encodeDocId(cacheKey(file.ref));
     const uid = requireActiveFirestoreUid(`users/<unauthenticated>/files/${docId}`);

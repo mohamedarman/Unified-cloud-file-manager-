@@ -397,7 +397,9 @@ export const AccountsCenterView: React.FC<AccountsCenterViewProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          void syncAccount(acc.localId);
+                          void syncAccount(acc.localId).catch((err: unknown) => {
+                            toast.error(err instanceof Error ? err.message : 'Retry sync failed');
+                          });
                         }}
                         className="text-[12px] font-medium text-[#1E4DD8] dark:text-[#5B8DEF] hover:underline cursor-pointer shrink-0"
                       >
