@@ -147,7 +147,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         void completeNativePkceLogin();
       }
     };
-    window.addEventListener('drivehub-oauth-callback', onOAuthEvent);
+    window.addEventListener('skyna-oauth-callback', onOAuthEvent);
     window.addEventListener('focus', onOAuthEvent);
     document.addEventListener('visibilitychange', onVisibility);
 
@@ -203,7 +203,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     return () => {
       isMounted = false;
-      window.removeEventListener('drivehub-oauth-callback', onOAuthEvent);
+      window.removeEventListener('skyna-oauth-callback', onOAuthEvent);
       window.removeEventListener('focus', onOAuthEvent);
       document.removeEventListener('visibilitychange', onVisibility);
       unsubscribeFirebase();
@@ -214,7 +214,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setSessionError(null);
     if (!isFirebaseConfigured || !firebaseAuth) {
       const msg =
-        'Dedicated DriveHub Firebase project is not configured yet. Connect the new Firebase web config via VITE_FIREBASE_* environment variables to enable Google Sign-In.';
+        'Dedicated Skyna Firebase project is not configured yet. Connect the new Firebase web config via VITE_FIREBASE_* environment variables to enable Google Sign-In.';
       setSessionError(msg);
       throw new Error(msg);
     }
@@ -427,7 +427,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setSessionError(null);
     const normalizedEmail = authService.validateEmail(email);
     if (!isFirebaseConfigured || !firebaseAuth) {
-      throw new Error('Firebase Authentication is not configured yet for DriveHub.');
+      throw new Error('Firebase Authentication is not configured yet for Skyna.');
     }
     await sendPasswordResetEmail(firebaseAuth, normalizedEmail);
   };

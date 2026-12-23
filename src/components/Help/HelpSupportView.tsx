@@ -19,15 +19,15 @@ export const HelpSupportView: React.FC = () => {
 
   const faqs = [
     {
-      q: 'How does DriveHub Multi-Gmail management work?',
-      a: 'DriveHub acts as a client-side controller across your connected Gmail Google Drive accounts. Authorize multiple Gmail addresses via Google OAuth 2.0 + PKCE and browse, upload, export, move, and search files across all of them in one workspace without mixing credentials.',
+      q: 'How does Skyna Multi-Gmail management work?',
+      a: 'Skyna acts as a client-side controller across your connected Gmail Google Drive accounts. Authorize multiple Gmail addresses via Google OAuth 2.0 + PKCE and browse, upload, export, move, and search files across all of them in one workspace without mixing credentials.',
     },
     {
-      q: 'Does DriveHub pool or bypass Google Drive storage limits?',
-      a: 'No. Storage remains strictly owned, metered, and enforced per Gmail account by Google Drive / Google One. DriveHub surfaces each account’s live storage quota clearly without ever combining or altering quotas.',
+      q: 'Does Skyna pool or bypass Google Drive storage limits?',
+      a: 'No. Storage remains strictly owned, metered, and enforced per Gmail account by Google Drive / Google One. Skyna surfaces each account’s live storage quota clearly without ever combining or altering quotas.',
     },
     {
-      q: 'How do I install DriveHub on Android or the web?',
+      q: 'How do I install Skyna on Android or the web?',
       a: 'You can install the PWA directly from modern browsers via "Add to Home screen", or download the Android APK from GitHub Releases. The Android app runs this workspace with hardware-backed Android Keystore token storage, Room offline persistence, WorkManager sync, and Chrome Custom Tabs OAuth.',
     },
     {
@@ -46,7 +46,7 @@ export const HelpSupportView: React.FC = () => {
       Boolean((window as { UnifiedCloudBridge?: unknown }).UnifiedCloudBridge);
 
     const report = {
-      app: 'Unified Cloud File Manager',
+      app: 'Skyna',
       online: typeof navigator !== 'undefined' ? navigator.onLine : true,
       nativeAndroidBridge: hasNativeBridge,
       connectedAccountsCount: accounts.length,

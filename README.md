@@ -1,11 +1,11 @@
-# Unified Cloud File Manager (React Web Edition)
+# Skyna (React Web & Android Edition)
 
 > "A unified interface for managing authorized files across multiple Google Accounts."
 > Storage remains owned, metered, and enforced by each respective Google Account.
 
 ## Overview
 
-Unified Cloud File Manager is a web application and multi-account cloud gallery rewritten from the original Android implementation to React with TypeScript and Tailwind CSS. It aggregates authorized files from multiple personally-owned Google Accounts through a unified, responsive interface while strictly preserving multi-account isolation, quota governance, and security redaction guarantees.
+Skyna (Unified Cloud File Manager) is a web and Android application rewritten around React with TypeScript, Tailwind CSS, and a Kotlin WebView bridge. It aggregates authorized files from multiple personally-owned Google Accounts through a unified, responsive interface while strictly preserving multi-account isolation, quota governance, and security redaction guarantees.
 
 ## Core Architectural Invariants Preserved
 

@@ -14,7 +14,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { OnboardingModal } from '../Onboarding/OnboardingModal';
 import {
-  DriveHubLogo,
+  SkynaLogo,
   GoogleDriveGlyph,
 } from '../common/BrandGraphics';
 
@@ -190,9 +190,9 @@ export const LoginPage: React.FC = () => {
       {/* Top Bar */}
       <header className="relative z-10 max-w-6xl w-full mx-auto flex items-center justify-between py-2 gap-2">
         <div className="flex items-center gap-2.5">
-          <DriveHubLogo className="w-8 h-8" />
+          <SkynaLogo className="w-8 h-8" />
           <span className="font-display font-semibold text-[#EEF0F4] text-[15px] leading-none tracking-[-0.015em]">
-            DriveHub
+            Skyna
           </span>
         </div>
 
@@ -257,7 +257,7 @@ export const LoginPage: React.FC = () => {
           <div className="space-y-1">
             <h2 className="font-display text-[22px] font-semibold text-[#16181D] dark:text-[#EEF0F4] tracking-[-0.02em]">
               {mode === 'signin'
-                ? 'Sign in to DriveHub'
+                ? 'Sign in to Skyna'
                 : mode === 'signup'
                 ? 'Create workspace account'
                 : 'Reset password'}
@@ -276,7 +276,7 @@ export const LoginPage: React.FC = () => {
             >
               <ShieldCheck className="w-4 h-4 stroke-[1.75] text-[#1E4DD8] dark:text-[#5B8DEF] shrink-0 mt-0.5" />
               <span>
-                Dedicated DriveHub Firebase credentials are not configured in this build yet. Local vault sign-in works now; connect your isolated Firebase config in <code className="font-mono text-[11px]">.env.local</code> for cloud authentication.
+                Dedicated Skyna Firebase credentials are not configured in this build yet. Local vault sign-in works now; connect your isolated Firebase config in <code className="font-mono text-[11px]">.env.local</code> for cloud authentication.
               </span>
             </div>
           )}
@@ -572,7 +572,7 @@ export const LoginPage: React.FC = () => {
           </a>
         </div>
         <p className="text-[12px] text-[#7D879C]">
-          DriveHub connects to existing Google Drive accounts directly. Each Gmail quota remains governed by Google.
+          Skyna connects to existing Google Drive accounts directly. Each Gmail quota remains governed by Google.
         </p>
       </footer>
 
@@ -611,7 +611,7 @@ export const LoginPage: React.FC = () => {
               {legalModal === 'privacy' ? (
                 <>
                   <p>
-                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">1. Data processing:</strong> DriveHub processes Google OAuth 2.0 PKCE credentials and Drive directory metadata strictly for client-side file management. Raw file bytes are never mined, sold, or used for advertising or AI training.
+                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">1. Data processing:</strong> Skyna processes Google OAuth 2.0 PKCE credentials and Drive directory metadata strictly for client-side file management. Raw file bytes are never mined, sold, or used for advertising or AI training.
                   </p>
                   <p>
                     <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">2. Google API Services User Data Policy (Limited Use):</strong> Use and transfer of information received from Google APIs adheres strictly to the Google API Services User Data Policy, including Limited Use requirements.
@@ -629,7 +629,7 @@ export const LoginPage: React.FC = () => {
                     <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">1. Authorized Gmail access:</strong> You certify that you are the authorized holder of every Google Drive / Gmail account you link, and remain bound by Google&apos;s Terms of Service.
                   </p>
                   <p>
-                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">2. Independent per-Gmail quotas:</strong> DriveHub is a multi-Gmail Drive browser. Storage limits remain metered independently by Google for each connected account.
+                    <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">2. Independent per-Gmail quotas:</strong> Skyna is a multi-Gmail Drive browser. Storage limits remain metered independently by Google for each connected account.
                   </p>
                   <p>
                     <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">3. Rate-limit governance:</strong> All Drive API v3 calls are throttled by a client-side Quota Governor that honors HTTP 429 and 5xx Retry-After directives.

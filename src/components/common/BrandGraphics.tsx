@@ -1,6 +1,6 @@
 import React from 'react';
 
-export const DriveHubLogo: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
+export const SkynaLogo: React.FC<{ className?: string }> = ({ className = 'w-7 h-7' }) => (
   <svg
     viewBox="0 0 1024 1024"
     fill="none"

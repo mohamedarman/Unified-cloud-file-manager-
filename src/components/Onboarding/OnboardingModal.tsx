@@ -21,7 +21,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ onClose }) => 
     {
       icon: <Cloud className="w-12 h-12 text-blue-600 dark:text-blue-400" />,
       badge: 'Stage 1 of 4',
-      title: 'Welcome to DriveHub',
+      title: 'Welcome to Skyna',
       subtitle: 'One calm workspace for every Gmail Google Drive you own.',
       description:
         'Connect personal, work, studio, and backup Gmail Google Drive accounts side-by-side without logging in and out of browser tabs.',

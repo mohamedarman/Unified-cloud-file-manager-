@@ -268,7 +268,7 @@ class CloudSyncWorker(
         val notification =
             NotificationCompat.Builder(applicationContext, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.stat_sys_upload)
-                .setContentTitle("DriveHub Manager")
+                .setContentTitle("Skyna")
                 .setContentText("Synchronizing queued Google Drive operations")
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)

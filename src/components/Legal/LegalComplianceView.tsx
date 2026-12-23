@@ -51,12 +51,12 @@ export const LegalComplianceView: React.FC = () => {
   };
 
   const handleExportPolicy = () => {
-    const text = `DRIVEHUB (UNIFIED GOOGLE DRIVE MANAGER) - PRIVACY POLICY & TERMS OF SERVICE\nArchitecture: Client-side direct-to-Google Drive OAuth 2.0 PKCE with Firebase Auth, per-user Firestore metadata sync, and sole administrator security governance (mohamedarman536@gmail.com).\nProject Repository: https://github.com/mohamedarman/Unified-cloud-file-manager`;
+    const text = `SKYNA (MULTI-GMAIL GOOGLE DRIVE MANAGER) - PRIVACY POLICY & TERMS OF SERVICE\nArchitecture: Client-side direct-to-Google Drive OAuth 2.0 PKCE with Firebase Auth, per-user Firestore metadata sync, and sole administrator security governance (mohamedarman536@gmail.com).\nProject Repository: https://github.com/mohamedarman/Unified-cloud-file-manager`;
     const blob = new Blob([text], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'drivehub-privacy-and-terms.txt';
+    a.download = 'skyna-privacy-and-terms.txt';
     a.click();
     URL.revokeObjectURL(url);
     toast.success('Legal document exported successfully.');
@@ -146,7 +146,7 @@ export const LegalComplianceView: React.FC = () => {
             <span>Multi-Gmail architecture & per-account quotas</span>
           </div>
           <p className="text-[13px] leading-relaxed text-[#5A606D] dark:text-[#9DA7BB]">
-            <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">DriveHub</strong> operates strictly as a client-side workspace for managing files across multiple connected <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">Google Drive</strong> accounts. It does not pool, resell, or expand storage capacity—each Gmail Drive quota remains metered independently by Google.
+            <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">Skyna</strong> operates strictly as a client-side workspace for managing files across multiple connected <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">Google Drive</strong> accounts. It does not pool, resell, or expand storage capacity—each Gmail Drive quota remains metered independently by Google.
           </p>
         </div>
 
@@ -170,7 +170,7 @@ export const LegalComplianceView: React.FC = () => {
                 1. Overview & data minimization
               </h4>
               <p>
-                DriveHub is designed with strict client-side data minimization. Workspace sign-in uses Firebase Authentication and optional per-user Firestore account metadata sync, while Google Drive file contents and OAuth access tokens communicate directly between your device and Google APIs.
+                Skyna is designed with strict client-side data minimization. Workspace sign-in uses Firebase Authentication and optional per-user Firestore account metadata sync, while Google Drive file contents and OAuth access tokens communicate directly between your device and Google APIs.
               </p>
             </section>
 
@@ -179,7 +179,7 @@ export const LegalComplianceView: React.FC = () => {
                 2. Data we process & store
               </h4>
               <p>
-                When you use DriveHub, the following data is processed and stored strictly within your local browser session:
+                When you use Skyna, the following data is processed and stored strictly within your local browser session:
               </p>
               <ul className="list-disc pl-5 space-y-1 text-[#5A606D] dark:text-[#9DA7BB]">
                 <li>
@@ -219,7 +219,7 @@ export const LegalComplianceView: React.FC = () => {
                 4. Google API Services User Data Policy compliance
               </h4>
               <p>
-                DriveHub’s use and transfer of information received from Google APIs adheres to the{' '}
+                Skyna’s use and transfer of information received from Google APIs adheres to the{' '}
                 <a
                   href="https://developers.google.com/terms/api-services-user-data-policy"
                   target="_blank"
@@ -297,7 +297,7 @@ export const LegalComplianceView: React.FC = () => {
                 1. Acceptance of terms
               </h4>
               <p>
-                By accessing or using DriveHub, you agree to these Terms of Service and applicable Google Drive terms for each account you authorize.
+                By accessing or using Skyna, you agree to these Terms of Service and applicable Google Drive terms for each account you authorize.
               </p>
             </section>
 
@@ -306,7 +306,7 @@ export const LegalComplianceView: React.FC = () => {
                 2. Account ownership & authorized access
               </h4>
               <p>
-                You warrant that you own or hold lawful authorization for every Google account linked to DriveHub, and remain subject to Google’s Acceptable Use policies.
+                You warrant that you own or hold lawful authorization for every Google account linked to Skyna, and remain subject to Google’s Acceptable Use policies.
               </p>
             </section>
 
@@ -315,7 +315,7 @@ export const LegalComplianceView: React.FC = () => {
                 3. Client interface & storage boundaries
               </h4>
               <p>
-                DriveHub is a client-side orchestrator and does not provide, resell, lease, or expand storage space. Quotas, bandwidth limits, and retention remain governed by Google.
+                Skyna is a client-side orchestrator and does not provide, resell, lease, or expand storage space. Quotas, bandwidth limits, and retention remain governed by Google.
               </p>
             </section>
 

@@ -19,7 +19,7 @@ export const OperationalFooter: React.FC<OperationalFooterProps> = ({
       <div className="flex items-center gap-2">
         <span className="inline-block w-2 h-2 rounded-full bg-[#16a34a] dark:bg-[#4cc38a]" />
         <span className="font-sans font-medium text-[#16181D] dark:text-[#EEF0F4]">
-          DriveHub
+          Skyna
         </span>
         <span className="text-[#9DA7BB]">·</span>
         <span className="tabular-nums">

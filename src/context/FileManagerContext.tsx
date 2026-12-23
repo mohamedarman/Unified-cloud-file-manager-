@@ -870,11 +870,11 @@ export const FileManagerProvider: React.FC<{ children: ReactNode }> = ({ childre
         void checkCallback();
       }
     };
-    window.addEventListener('drivehub-oauth-callback', onFocus);
+    window.addEventListener('skyna-oauth-callback', onFocus);
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      window.removeEventListener('drivehub-oauth-callback', onFocus);
+      window.removeEventListener('skyna-oauth-callback', onFocus);
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibility);
     };

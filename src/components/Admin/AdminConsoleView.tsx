@@ -99,7 +99,7 @@ export const AdminConsoleView: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `drivehub-admin-diagnostics-${Date.now()}.json`;
+    a.download = `skyna-admin-diagnostics-${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     toast.success('Sanitized admin diagnostics exported');

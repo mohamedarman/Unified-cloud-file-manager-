@@ -14,7 +14,7 @@
     "providers": {
       "emailPassword": true,
       "googleSignIn": {
-        "oAuthBrandDisplayName": "DriveHub Workspace",
+        "oAuthBrandDisplayName": "Skyna",
         "supportEmail": "mohamedarman536@gmail.com",
         "authorizedRedirectUris": [
           "https://drivehub-workspace-84a2f.firebaseapp.com/__/auth/handler",

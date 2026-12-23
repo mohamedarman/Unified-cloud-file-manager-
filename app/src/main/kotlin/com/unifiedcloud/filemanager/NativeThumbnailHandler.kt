@@ -374,7 +374,7 @@ internal class NativeThumbnailHandler(
         private const val ASSET_ORIGIN = "https://appassets.androidplatform.net"
         private const val MIME_JPEG = "image/jpeg"
         private const val MIME_PLAIN = "text/plain"
-        private const val USER_AGENT = "DriveHub-Android-NativeThumb/1.0"
+        private const val USER_AGENT = "Skyna-Android-NativeThumb/1.0"
         private const val DEFAULT_DRIVE_API_BASE = "https://www.googleapis.com"
         private const val MIN_PATH_SEGMENTS = 3
         private const val MAX_CONCURRENT_DOWNLOADS = 6

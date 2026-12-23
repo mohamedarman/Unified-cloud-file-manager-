@@ -1,6 +1,6 @@
 {
-  "name": "Unified Cloud File Manager – Multi-Cloud Workspace",
-  "description": "Unified interface for managing authorized files across Google Drive, Microsoft OneDrive, Dropbox, and Box with multi-account isolation, gallery view, cross-cloud search, and offline operation queue.",
+  "name": "Skyna",
+  "description": "Multi-Gmail Google Drive manager with strict account isolation, media gallery, cross-account search, and offline sync queue.",
   "permissions": [],
   "capabilities": []
 }

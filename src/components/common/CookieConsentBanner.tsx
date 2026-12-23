@@ -95,7 +95,7 @@ export const CookieConsentBanner: React.FC = () => {
             </div>
 
             <p className="text-[12px] text-[#5A606D] dark:text-[#9DA7BB] leading-relaxed">
-              DriveHub uses browser storage solely for local session credentials, directory caching, and UI preferences. No ad trackers or telemetry pixels.
+              Skyna uses browser storage solely for local session credentials, directory caching, and UI preferences. No ad trackers or telemetry pixels.
             </p>
 
             {showDetails && (
@@ -190,7 +190,7 @@ export const CookieConsentBanner: React.FC = () => {
                 <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">1. Local storage & session isolation:</strong> Essential storage persists your encrypted session credentials and user preferences locally.
               </p>
               <p>
-                <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">2. Independent Google quotas:</strong> DriveHub is a client-side multi-Gmail Google Drive browser. It does not sell storage capacity or pool quota limits.
+                <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">2. Independent Google quotas:</strong> Skyna is a client-side multi-Gmail Google Drive browser. It does not sell storage capacity or pool quota limits.
               </p>
               <p>
                 <strong className="font-medium text-[#16181D] dark:text-[#EEF0F4]">3. PII redaction:</strong> Client diagnostics scrub OAuth tokens, email addresses, and file paths prior to display.

@@ -63,7 +63,7 @@ export class ErrorBoundary extends Component<Props, State> {
               {this.props.fallbackTitle || 'Workspace recovery'}
             </h1>
             <p className="text-[13px] text-[#9DA7BB] mb-4 leading-relaxed">
-              DriveHub encountered an unexpected state and preserved your session.
+              Skyna encountered an unexpected state and preserved your session.
             </p>
 
             {this.state.error && (

@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "DriveHub — Multi-Gmail Google Drive Manager",
-  "short_name": "DriveHub",
+  "name": "Skyna — Multi-Gmail Google Drive Manager",
+  "short_name": "Skyna",
   "description": "A unified workspace for connecting and managing multiple Gmail Google Drive accounts with strict per-account token isolation, gallery view, cross-account search, and offline operation queue.",
   "start_url": "./index.html",
   "scope": "./",

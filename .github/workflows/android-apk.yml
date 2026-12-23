@@ -21,7 +21,7 @@ env:
 
 jobs:
   build-apk:
-    name: Build DriveHub Android APK
+    name: Build Skyna Android APK
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -77,13 +77,13 @@ jobs:
         run: |
           ./gradlew :app:assembleDebug -PskipFrontendBuild=true -PwarningsAsErrors=true
           test -s app/build/outputs/apk/debug/app-debug.apk
-          cp app/build/outputs/apk/debug/app-debug.apk drivehub-android-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk skyna-android-debug.apk
 
       - name: Verify bundled Firebase configuration inside APK
         run: |
           python3 - <<'PY'
           import os, zipfile
-          apk_path = "drivehub-android-debug.apk"
+          apk_path = "skyna-android-debug.apk"
           project_id = os.environ["VITE_FIREBASE_PROJECT_ID"]
           auth_domain = os.environ["VITE_FIREBASE_AUTH_DOMAIN"]
           oauth_client_id = os.environ["VITE_GOOGLE_OAUTH_CLIENT_ID"]
@@ -101,8 +101,8 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4.6.0
         with:
-          name: drivehub-android-apk
-          path: drivehub-android-debug.apk
+          name: skyna-android-apk
+          path: skyna-android-debug.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -113,10 +113,10 @@ jobs:
         run: |
           TAG_NAME="${GITHUB_REF#refs/tags/}"
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" drivehub-android-debug.apk --clobber
+            gh release upload "$TAG_NAME" skyna-android-debug.apk --clobber
           else
-            gh release create "$TAG_NAME" drivehub-android-debug.apk \
-              --title "DriveHub Android $TAG_NAME" \
+            gh release create "$TAG_NAME" skyna-android-debug.apk \
+              --title "Skyna Android $TAG_NAME" \
               --notes "Google Drive multi-Gmail Android APK built automatically by GitHub Actions." \
               --generate-notes
           fi

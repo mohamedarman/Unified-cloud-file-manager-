@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
             nativeBridge.recordOAuthRedirect(data)
             activeWebView?.post {
                 activeWebView?.evaluateJavascript(
-                    "window.dispatchEvent(new CustomEvent('drivehub-oauth-callback'));",
+                    "window.dispatchEvent(new CustomEvent('skyna-oauth-callback'));",
                     null,
                 )
             }
@@ -575,7 +575,7 @@ fun LoadingOverlay() {
             )
             Spacer(modifier = Modifier.height(SPACING_MEDIUM.dp))
             Text(
-                "DriveHub Multi-Gmail Manager",
+                "Skyna",
                 color = Color(TEXT_PRIMARY_COLOR),
                 fontSize = TEXT_SIZE_TITLE.sp,
                 fontWeight = FontWeight.SemiBold,

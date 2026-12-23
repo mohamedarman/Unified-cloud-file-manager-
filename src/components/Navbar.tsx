@@ -12,7 +12,7 @@ import {
 import { useFileManager } from '../context/FileManagerContext';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
-import { DriveHubLogo } from './common/BrandGraphics';
+import { SkynaLogo } from './common/BrandGraphics';
 import { toast } from 'sonner';
 
 interface NavbarProps {
@@ -48,9 +48,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={() => setCurrentTab('dashboard')}
           className="flex items-center gap-2.5 cursor-pointer shrink-0 rounded-md py-1 pr-2"
         >
-          <DriveHubLogo className="w-7 h-7" />
+          <SkynaLogo className="w-7 h-7" />
           <span className="font-display text-[17px] leading-none font-semibold tracking-[-0.02em] text-[#16181D] dark:text-[#EEF0F4]">
-            DriveHub
+            Skyna
           </span>
         </button>
 

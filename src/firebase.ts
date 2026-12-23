@@ -9,7 +9,7 @@ import {
 import { Firestore, initializeFirestore } from 'firebase/firestore';
 import rawConfig from '../firebase-applet-config.json';
 
-export interface DriveHubFirebaseConfig {
+export interface SkynaFirebaseConfig {
   projectId: string;
   appId: string;
   apiKey: string;
@@ -39,7 +39,7 @@ const resolvedProjectId =
 const isIsolatedProject =
   Boolean(resolvedProjectId) && !LEGACY_SHARED_PROJECT_IDS.has(resolvedProjectId);
 
-export const firebaseAppConfig: DriveHubFirebaseConfig = {
+export const firebaseAppConfig: SkynaFirebaseConfig = {
   projectId: isIsolatedProject ? resolvedProjectId : '',
   appId:
     cleanEnvValue(viteEnv.VITE_FIREBASE_APP_ID) ||
@@ -107,8 +107,8 @@ export const auth = authInstance as Auth;
 export function getDriveLinkerAuth(): Auth | null {
   if (!isFirebaseConfigured) return null;
   if (linkerAuthInstance) return linkerAuthInstance;
-  const existing = getApps().find((a) => a.name === 'drivehub-oauth-linker');
-  const linkerApp = existing ?? initializeApp(firebaseAppConfig, 'drivehub-oauth-linker');
+  const existing = getApps().find((a) => a.name === 'skyna-oauth-linker');
+  const linkerApp = existing ?? initializeApp(firebaseAppConfig, 'skyna-oauth-linker');
   linkerAuthInstance = initializeAuth(linkerApp, {
     persistence: inMemoryPersistence,
     popupRedirectResolver: browserPopupRedirectResolver,

@@ -1235,7 +1235,7 @@ class CloudProviderService {
         const linkerAuth = getDriveLinkerAuth();
         if (!linkerAuth) {
           throw new Error(
-            'DriveHub Firebase authentication is not configured yet. Configure the dedicated DriveHub Firebase web config (VITE_FIREBASE_*) or paste an OAuth 2.0 bearer token.'
+            'Skyna Firebase authentication is not configured yet. Configure the dedicated Skyna Firebase web config (VITE_FIREBASE_*) or paste an OAuth 2.0 bearer token.'
           );
         }
         const googleProvider = new GoogleAuthProvider();
@@ -1321,7 +1321,7 @@ class CloudProviderService {
 
   /**
    * Launches Chrome Custom Tabs OAuth 2.0 + PKCE with minimal non-sensitive scopes
-   * (`openid email profile`) to sign into DriveHub Workspace via Firebase Auth on Android.
+   * (`openid email profile`) to sign into Skyna Workspace via Firebase Auth on Android.
    */
   public async startNativeFirebaseGoogleLoginPkce(): Promise<never> {
     const clientId = getConfiguredClientId();
@@ -1353,7 +1353,7 @@ class CloudProviderService {
       throw new Error('Unable to open Chrome Custom Tabs for Google Sign-In.');
     }
     throw new OAuthPendingExternalFlowError(
-      'Chrome Custom Tabs opened for Google Sign-In. Complete sign-in in your browser; DriveHub will finish signing in automatically.'
+      'Chrome Custom Tabs opened for Google Sign-In. Complete sign-in in your browser; Skyna will finish signing in automatically.'
     );
   }
 
